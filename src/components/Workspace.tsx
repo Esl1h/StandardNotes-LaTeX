@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
 import { redo, undo } from '@codemirror/commands';
-import { ChevronUp } from 'lucide-react';
 import { downloadFile, fileNameFor } from '../core/download';
 import {
   clampSplit,
@@ -13,6 +12,7 @@ import { shortcutFor, SHORTCUT_HELP, type ShortcutAction } from '../core/shortcu
 import { latexTitle } from '../core/preview';
 import { SAMPLE_LATEX } from '../latex/sample';
 import { TOOLS, type ToolDef } from '../latex/tools';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
 import Toolbar from './Toolbar';
 import SourcePane from './SourcePane';
@@ -337,11 +337,14 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
           type="button"
           className="toolbar-show"
           aria-label="Show the bars"
+          title="Show the bars"
           onClick={() => {
             setPref('menuBar', true);
             setPref('toolbar', true);
           }}
-        />
+        >
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
       )}
       {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
       <div className="workspace-body">
