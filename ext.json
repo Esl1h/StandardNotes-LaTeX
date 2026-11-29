@@ -4,10 +4,10 @@
   "content_type": "SN|Component",
   "area": "editor-editor",
   "note_type": "code",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "LaTeX editor for Standard Notes",
   "url": "https://esli.cafe/StandardNotes-LaTeX/index.html",
-  "download_url": "https://github.com/Esl1h/StandardNotes-LaTeX/releases/download/v0.1.1/extension.zip",
+  "download_url": "https://github.com/Esl1h/StandardNotes-LaTeX/releases/download/v0.1.2/extension.zip",
   "latest_url": "https://esli.cafe/StandardNotes-LaTeX/ext.json",
   "marketing_url": "https://github.com/Esl1h/StandardNotes-LaTeX",
   "thumbnail_url": "https://esli.cafe/StandardNotes-LaTeX/logo512.png"
