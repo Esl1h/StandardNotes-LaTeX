@@ -16,6 +16,12 @@ test('renders structure, styles and math', () => {
   expect(out.textContent).toContain('x');
 });
 
+test('a label inside math does not leak into the formula', () => {
+  const out = render('\\begin{equation}\\int_0^1 x \\, dx \\label{eq:x}\\end{equation}');
+  expect(out.textContent).not.toContain('label');
+  expect(out.querySelector('.katex')).not.toBeNull();
+});
+
 test('renders display math and verbatim', () => {
   const out = render('\\[E = mc^2\\]\n\n\\begin{verbatim}\nraw <b>text</b>\n\\end{verbatim}');
   expect(out.querySelector('.math')?.querySelector('.katex-display')).not.toBeNull();
