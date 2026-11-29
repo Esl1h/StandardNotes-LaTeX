@@ -1,0 +1,21 @@
+{
+  "name": "standardnotes-latex",
+  "version": "0.1.0",
+  "description": "LaTeX editor for Standard Notes",
+  "keywords": [
+    "Standard Notes",
+    "Standard Notes Extensions"
+  ],
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Esl1h/StandardNotes-LaTeX.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Esl1h/StandardNotes-LaTeX/issues"
+  },
+  "sn": {
+    "main": "index.html"
+  }
+}
