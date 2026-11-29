@@ -32,8 +32,10 @@ export function buildPreview(src: string): Preview {
     const display = math.classList.contains('display-math');
     const wrap = doc.createElement(display ? 'div' : 'span');
     wrap.className = 'math';
+    // Labels belong to the source; KaTeX would print them as text.
+    const latex = (math.textContent ?? '').replace(/\\label\{[^}]*\}/g, '');
     // KaTeX writes the error in red when the formula cannot be parsed.
-    wrap.innerHTML = katex.renderToString(math.textContent ?? '', {
+    wrap.innerHTML = katex.renderToString(latex, {
       displayMode: display,
       throwOnError: false,
       strict: false,
