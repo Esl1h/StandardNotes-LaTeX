@@ -33,6 +33,7 @@
     "pretty": "prettier --write 'src/**/*.{html,css,scss,js,jsx,ts,tsx,json}' README.md",
     "format:check": "prettier --check 'src/**/*.{html,css,scss,js,jsx,ts,tsx,json}' README.md",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
     "version:bump": "node scripts/version-bump.mjs",
     "version:check": "node scripts/version-bump.mjs --check",
     "changelog": "sh -c 'git-cliff -o CHANGELOG.md \"$@\" && prettier --write CHANGELOG.md' changelog",
