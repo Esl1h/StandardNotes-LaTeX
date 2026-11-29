@@ -52,6 +52,25 @@ test('a locked note shows the notice and cannot be edited', () => {
   expect(screen.getByLabelText('LaTeX source')).toHaveAttribute('contenteditable', 'false');
 });
 
+test('the outline lists headings and jumps to one', () => {
+  render(
+    <Workspace
+      rawText={'\\section{One}\ntext\n\\subsection{Two}'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={noop}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Outline' }));
+
+  fireEvent.click(screen.getByRole('button', { name: /Two/ }));
+  // The source keeps focus, with the caret on the heading's line.
+  expect(document.querySelector('.cm-content')).toHaveFocus();
+});
+
 test('the view menu switches to the preview alone', () => {
   render(<Workspace rawText={'x'} epoch={0} locked={false} mobile={false} onTextChange={noop} />);
 

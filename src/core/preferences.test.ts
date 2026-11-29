@@ -27,6 +27,7 @@ test('falls back to the defaults when nothing is stored', () => {
     split: 0.5,
     menuBar: true,
     toolbar: true,
+    outline: false,
   });
 });
 
