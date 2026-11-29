@@ -3,3 +3,22 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- The LaTeX source pane and the KaTeX preview
+- An outline panel of the document's headings
+
+### Fixed
+
+- Add the missing lint script
+
+### Performance
+
+- Render the preview from a chunk of its own
+
+### Documentation
+
+- Describe the project, its policy and its decisions
