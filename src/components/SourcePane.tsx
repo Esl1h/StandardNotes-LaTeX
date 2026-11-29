@@ -28,7 +28,7 @@ const sourceTheme = EditorView.theme({
       'var(--sn-stylekit-editor-background-color, var(--sn-stylekit-background-color))',
     color: 'var(--sn-stylekit-editor-foreground-color, var(--sn-stylekit-foreground-color))',
     fontFamily: 'var(--sn-stylekit-monospace-font, monospace)',
-    fontSize: 'var(--sn-stylekit-font-size-editor)',
+    fontSize: 'calc(var(--sn-stylekit-font-size-editor) * var(--latex-zoom, 1))',
     height: '100%',
   },
   '&.cm-focused': { outline: 'none' },

@@ -28,6 +28,7 @@ test('falls back to the defaults when nothing is stored', () => {
     menuBar: true,
     toolbar: true,
     outline: false,
+    zoom: 1,
   });
 });
 
@@ -62,6 +63,15 @@ test('keeps the split within its range', () => {
   expect(readPreference('split')).toBe(0.85);
   setPreferenceStore(memoryStore({ split: 'wide' }));
   expect(readPreference('split')).toBe(0.5);
+});
+
+test('keeps the zoom within its range', () => {
+  setPreferenceStore(memoryStore({ zoom: '9' }));
+  expect(readPreference('zoom')).toBe(2);
+  setPreferenceStore(memoryStore({ zoom: 'big' }));
+  expect(readPreference('zoom')).toBe(1);
+  setPreferenceStore(memoryStore({ zoom: '1.04' }));
+  expect(readPreference('zoom')).toBe(1);
 });
 
 test('starts with collapsed bars on phones unless the user chose otherwise', () => {

@@ -29,12 +29,16 @@ export interface Preferences {
   toolbar: boolean;
   /** The side panel of headings. */
   outline: boolean;
+  /** Multiplier on the app's editor font size, for both panes. */
+  zoom: number;
 }
 
 const VIEWS = ['split', 'source', 'preview'] as const;
 const ORIENTATIONS = ['side', 'stacked'] as const;
 const SPLIT_MIN = 0.15;
 const SPLIT_MAX = 0.85;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 2;
 
 const STORAGE_PREFIX = 'standardnotes-latex';
 
@@ -86,6 +90,10 @@ const flag = (fallback: boolean) => ({
 export const clampSplit = (split: number) =>
   Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, Math.round(split * 1000) / 1000));
 
+/** Tenths of the app's editor size, rounded, within the range. */
+export const clampZoom = (zoom: number) =>
+  Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 10) / 10));
+
 const codecs = {
   view: oneOf(VIEWS, 'split'),
   orientation: oneOf(ORIENTATIONS, 'side'),
@@ -100,6 +108,13 @@ const codecs = {
   menuBar: flag(true),
   toolbar: flag(true),
   outline: flag(false),
+  zoom: {
+    parse: (raw: string | null) => {
+      const zoom = Number(raw);
+      return raw !== null && Number.isFinite(zoom) ? clampZoom(zoom) : 1;
+    },
+    format: (value: number) => String(value),
+  },
 } satisfies {
   [K in keyof Preferences]: {
     parse: (raw: string | null) => Preferences[K];
@@ -115,6 +130,7 @@ const KEYS: Record<keyof Preferences, string> = {
   menuBar: 'menu-bar',
   toolbar: 'toolbar',
   outline: 'outline',
+  zoom: 'zoom',
 };
 
 export function readPreference<K extends keyof Preferences>(key: K): Preferences[K] {
