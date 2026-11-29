@@ -17,6 +17,7 @@ import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
 import Toolbar from './Toolbar';
 import SourcePane from './SourcePane';
 import PreviewPane from './PreviewPane';
+import Outline from './Outline';
 import Dialog from './Dialog';
 
 declare const __APP_VERSION__: string;
@@ -180,6 +181,8 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         check('Stacked', prefs.orientation === 'stacked', () => setPref('orientation', 'stacked')),
         check('Preview first', prefs.swapped, () => setPref('swapped', !prefs.swapped)),
         'separator',
+        check('Outline', prefs.outline, () => setPref('outline', !prefs.outline)),
+        'separator',
         check('Toolbar', prefs.toolbar, () => setPref('toolbar', !prefs.toolbar)),
         {
           label: 'Hide the bars',
@@ -299,6 +302,14 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       </div>
     );
 
+  /** The outline's jump: the caret goes to the heading's line. */
+  const jumpTo = (offset: number) => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ selection: { anchor: offset }, scrollIntoView: true });
+    view.focus();
+  };
+
   return (
     <div className="workspace">
       {locked && (
@@ -333,7 +344,10 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         />
       )}
       {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
-      {panes}
+      <div className="workspace-body">
+        {prefs.outline && <Outline src={rawText} onJump={jumpTo} />}
+        {panes}
+      </div>
       {dialog === 'about' && (
         <Dialog title="About" onClose={() => setDialog(null)}>
           <p>

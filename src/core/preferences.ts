@@ -27,6 +27,8 @@ export interface Preferences {
   split: number;
   menuBar: boolean;
   toolbar: boolean;
+  /** The side panel of headings. */
+  outline: boolean;
 }
 
 const VIEWS = ['split', 'source', 'preview'] as const;
@@ -97,6 +99,7 @@ const codecs = {
   },
   menuBar: flag(true),
   toolbar: flag(true),
+  outline: flag(false),
 } satisfies {
   [K in keyof Preferences]: {
     parse: (raw: string | null) => Preferences[K];
@@ -111,6 +114,7 @@ const KEYS: Record<keyof Preferences, string> = {
   split: 'split',
   menuBar: 'menu-bar',
   toolbar: 'toolbar',
+  outline: 'outline',
 };
 
 export function readPreference<K extends keyof Preferences>(key: K): Preferences[K] {
