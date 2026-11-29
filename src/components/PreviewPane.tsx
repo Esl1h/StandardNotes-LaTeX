@@ -1,8 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { buildPreview, type Preview } from '../latex/preview';
+import type { Preview } from '../latex/preview';
 
 /** Typing pauses this long before the preview is drawn again. */
 export const PREVIEW_DEBOUNCE_MS = 250;
+
+// The renderer (KaTeX and the LaTeX parser) is a chunk of its own,
+// requested at startup like the Milkdown plugin does: the math nodes are
+// in the first paint, so it is loaded eagerly, not on a click. A failed
+// chunk load is retried on the next use.
+type PreviewModule = typeof import('../latex/preview');
+let previewModule: Promise<PreviewModule> | null = null;
+const loadPreviewModule = (): Promise<PreviewModule> => {
+  if (!previewModule) {
+    previewModule = import('../latex/preview').catch((error) => {
+      previewModule = null;
+      throw error;
+    });
+  }
+  return previewModule;
+};
 
 interface PreviewPaneProps {
   src: string;
@@ -20,13 +36,20 @@ function PreviewPane({ src }: PreviewPaneProps) {
   useEffect(() => {
     let stale = false;
     const timer = setTimeout(() => {
-      let next: Preview;
-      try {
-        next = buildPreview(src);
-      } catch (error) {
-        next = { html: '', error: error instanceof Error ? error.message : String(error) };
-      }
-      if (!stale) setPreview(next);
+      loadPreviewModule()
+        .then(({ buildPreview }) => {
+          if (stale) return;
+          let next: Preview;
+          try {
+            next = buildPreview(src);
+          } catch (error) {
+            next = { html: '', error: error instanceof Error ? error.message : String(error) };
+          }
+          setPreview(next);
+        })
+        .catch((error) => {
+          if (!stale) setPreview({ html: '', error: String(error?.message ?? error) });
+        });
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
       stale = true;
