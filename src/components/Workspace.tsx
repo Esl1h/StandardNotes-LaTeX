@@ -4,6 +4,7 @@ import { redo, undo } from '@codemirror/commands';
 import { downloadFile, fileNameFor } from '../core/download';
 import {
   clampSplit,
+  clampZoom,
   readPreferences,
   writePreference,
   type Preferences,
@@ -99,6 +100,8 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     [rawText]
   );
 
+  const zoomBy = (step: number) => setPref('zoom', clampZoom(prefs.zoom + step));
+
   const runShortcut = useCallback(
     (action: ShortcutAction) => {
       switch (action.type) {
@@ -182,6 +185,13 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         check('Preview first', prefs.swapped, () => setPref('swapped', !prefs.swapped)),
         'separator',
         check('Outline', prefs.outline, () => setPref('outline', !prefs.outline)),
+        'separator',
+        { label: 'Zoom in', onSelect: () => zoomBy(0.1) },
+        { label: 'Zoom out', onSelect: () => zoomBy(-0.1) },
+        {
+          label: `Reset zoom (${Math.round(prefs.zoom * 100)}%)`,
+          onSelect: () => setPref('zoom', 1),
+        },
         'separator',
         check('Toolbar', prefs.toolbar, () => setPref('toolbar', !prefs.toolbar)),
         {
@@ -311,7 +321,10 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
   };
 
   return (
-    <div className="workspace">
+    <div
+      className="workspace"
+      style={{ '--latex-zoom': String(prefs.zoom) } as React.CSSProperties}
+    >
       {locked && (
         <p className="locked-notice" role="status">
           This note is locked: it can be read, not edited.

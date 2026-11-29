@@ -474,10 +474,12 @@ $pane-divider: 1px solid color-mix(in srgb, var(--sn-stylekit-neutral-color) 50%
   }
 }
 
-// The rendered document, typeset like a paper: serif text, running heads
-// from the structure, rules around tables.
+// The rendered document, typeset like a paper: serif text at the app's
+// editor size (the zoom multiplies it), running heads from the structure,
+// rules around tables.
 .preview-content {
   font-family: var(--sn-stylekit-serif-font, Georgia, serif);
+  font-size: calc(var(--sn-stylekit-font-size-editor) * var(--latex-zoom, 1));
   line-height: 1.5;
   max-width: 46em;
 
