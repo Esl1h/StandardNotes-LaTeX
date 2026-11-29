@@ -1,0 +1,110 @@
+% StandardNotes LaTeX: tour do que o editor desenha.
+% Este arquivo também compila no TeX Live ou no Overleaf sem mudanças.
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\newtheorem{teorema}{Teorema}
+
+\title{Tour do editor LaTeX}
+\author{Escrito no Standard Notes}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Tudo aqui fica na nota como LaTeX puro: a prévia é um parâmetro a mais,
+e o texto continua legível, buscável e exportável.
+\end{abstract}
+
+\section{Texto}
+Formatação básica: \textbf{negrito}, \textit{itálico}, \emph{ênfase},
+\texttt{monoespaçado}, \underline{sublinhado} e \textcolor{blue}{azul}.
+Uma nota de rodapé\footnote{Ela viaja com o texto.} e um link para o
+\href{https://standardnotes.com}{Standard Notes}.
+
+\subsection{Listas}
+\begin{itemize}
+  \item pão
+  \item café
+  \begin{itemize}
+    \item torrado
+    \item em grão
+  \end{itemize}
+\end{itemize}
+
+\begin{enumerate}
+  \item escrever
+  \item revisar
+  \item compilar fora, se precisar de PDF
+\end{enumerate}
+
+\begin{description}
+  \item[Split] fonte e prévia lado a lado
+  \item[Fonte] só o texto, para edições finas
+\end{description}
+
+\section{Matemática}
+Energia inline $E = mc^2$ e símbolos $\alpha, \beta, \gamma$,
+$\mathbb{R}^n$ e $\forall x \in A$.
+
+\begin{equation}
+  \int_0^1 x^2 \, dx = \frac{1}{3}
+  \label{eq:integral}
+\end{equation}
+
+\begin{align}
+  f(x) &= x^2 + 2x + 1 \\
+       &= (x + 1)^2
+\end{align}
+
+\[
+  \sum_{k=1}^{n} k = \frac{n(n+1)}{2}
+  \qquad
+  \sqrt{2} \approx 1{,}41
+\]
+
+\begin{equation}
+  |x| =
+  \begin{cases}
+    x,  & \text{se } x \geq 0 \\
+    -x, & \text{caso contrário}
+  \end{cases}
+\end{equation}
+
+\[
+  A = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+\]
+
+A equação~\eqref{eq:integral} é o exemplo rotulado.
+
+\begin{teorema}
+Para todo $\epsilon > 0$ existe $\delta > 0$ tal que\ldots
+\end{teorema}
+
+\section{Tabelas e código}
+\begin{tabular}{lr}
+  \hline
+  item & preço \\
+  \hline
+  pão & 2{,}50 \\
+  café & 3{,}00 \\
+  \hline
+\end{tabular}
+
+\begin{verbatim}
+A nota continua em LaTeX puro:
+legível, buscável e exportável.
+\end{verbatim}
+
+\section{O que a prévia não desenha}
+Figuras e desenhos ficam como fonte, sem quebrar a nota:
+
+\begin{tikzpicture}
+  \draw (0,0) -- (2,1) circle (0.3);
+\end{tikzpicture}
+
+\end{document}
