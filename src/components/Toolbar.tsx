@@ -22,32 +22,40 @@ export const groupTools = (tools: ToolDef[]): ToolDef[][] => {
   return groups;
 };
 
-/** The formatting bar: buttons that insert LaTeX into the source pane. */
+/** The formatting bar: the active engine's tools, which insert LaTeX. */
 function Toolbar({ tools, editable, onTool }: ToolbarProps) {
   return (
     <div className="toolbar" role="toolbar" aria-label="LaTeX tools">
-      {groupTools(tools).map((group, index) => (
-        <React.Fragment key={group[0].group}>
-          {index > 0 && <span className="toolbar-separator" aria-hidden="true" />}
-          <div className="toolbar-group" role="group" aria-label={group[0].group}>
-            {group.map((tool) => (
+      {groupTools(tools).map((group) => (
+        <div
+          className="toolbar-group"
+          role="group"
+          aria-label={group[0].group}
+          key={group[0].group}
+        >
+          {group.map((tool) => {
+            const Icon = tool.icon;
+            return (
               <button
                 type="button"
                 key={tool.id}
                 className="tool"
-                // A name that holds the visible glyph, for speech input (WCAG 2.5.3).
-                aria-label={`${tool.glyph} ${tool.label}`}
+                aria-label={tool.label}
                 title={tool.label}
                 disabled={!editable}
                 // Keep the focus (and the selection) in the source editor.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onTool(tool)}
               >
-                <span aria-hidden="true">{tool.glyph}</span>
+                {Icon ? (
+                  <Icon size={15} aria-hidden="true" />
+                ) : (
+                  <span aria-hidden="true">{tool.glyph}</span>
+                )}
               </button>
-            ))}
-          </div>
-        </React.Fragment>
+            );
+          })}
+        </div>
       ))}
       <div className="spacer" />
     </div>
