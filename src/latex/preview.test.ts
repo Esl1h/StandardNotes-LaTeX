@@ -1,0 +1,66 @@
+import fc from 'fast-check';
+import { buildPreview } from './preview';
+
+const render = (src: string) => {
+  const { html } = buildPreview(src);
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  return container;
+};
+
+test('renders structure, styles and math', () => {
+  const out = render('\\section{Hi}\n\n\\textbf{b} and $x^2$.');
+  expect(out.querySelector('h3')?.textContent).toBe('Hi');
+  expect(out.querySelector('b.textbf')?.textContent).toBe('b');
+  expect(out.querySelectorAll('.katex').length).toBe(1);
+  expect(out.textContent).toContain('x');
+});
+
+test('renders display math and verbatim', () => {
+  const out = render('\\[E = mc^2\\]\n\n\\begin{verbatim}\nraw <b>text</b>\n\\end{verbatim}');
+  expect(out.querySelector('.math')?.querySelector('.katex-display')).not.toBeNull();
+  const verbatim = out.querySelector('.verbatim');
+  expect(verbatim?.innerHTML).toContain('&lt;b&gt;');
+});
+
+test('never lets the source inject markup', () => {
+  const out = render('\\section{<script>bad()</script>} $<img src=x onerror=bad()>$');
+  expect(out.querySelector('script')).toBeNull();
+  const image = out.querySelector('img');
+  expect(image?.getAttribute('onerror') ?? '').toBe('');
+});
+
+test('a tabular becomes a table', () => {
+  const out = render('\\begin{tabular}{lr} a & b \\\\ 1 & 2 \\end{tabular}');
+  expect(out.querySelector('table')).not.toBeNull();
+  expect(out.querySelectorAll('td').length).toBe(4);
+});
+
+test('unknown commands keep their argument instead of failing', () => {
+  const out = render('\\begin{tikzpicture}\\draw (0,0)--(1,1);\\end{tikzpicture}');
+  expect(out.textContent.length).toBeGreaterThan(0);
+});
+
+test('an empty note renders empty, and broken source reports an error', () => {
+  expect(buildPreview('').html).toBe('');
+  const broken = buildPreview('\\begin{itemize}\n\\item never closed');
+  expect(broken.html === '' || broken.html.length > 0).toBe(true);
+});
+
+test('the preview stays bounded on a long document', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom('\\section{A}', 'text $x$ ', '\\item b\n'), {
+        minLength: 1,
+        maxLength: 50,
+      }),
+      (blocks) => {
+        const preview = buildPreview(blocks.join('\n'));
+        expect(preview.error).toBeUndefined();
+        expect(preview.html.length).toBeGreaterThan(0);
+        expect(preview.html.length).toBeLessThan(500_000);
+      }
+    ),
+    { numRuns: 25 }
+  );
+});

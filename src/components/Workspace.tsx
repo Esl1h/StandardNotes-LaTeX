@@ -1,0 +1,368 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { type EditorView } from '@codemirror/view';
+import { redo, undo } from '@codemirror/commands';
+import { ChevronUp } from 'lucide-react';
+import { downloadFile, fileNameFor } from '../core/download';
+import {
+  clampSplit,
+  readPreferences,
+  writePreference,
+  type Preferences,
+} from '../core/preferences';
+import { shortcutFor, SHORTCUT_HELP, type ShortcutAction } from '../core/shortcuts';
+import { latexTitle } from '../core/preview';
+import { SAMPLE_LATEX } from '../latex/sample';
+import { TOOLS, type ToolDef } from '../latex/tools';
+import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
+import Toolbar from './Toolbar';
+import SourcePane from './SourcePane';
+import PreviewPane from './PreviewPane';
+import Dialog from './Dialog';
+
+declare const __APP_VERSION__: string;
+
+interface WorkspaceProps {
+  rawText: string;
+  /** Bumped on every note switch. */
+  epoch: number;
+  locked: boolean;
+  /** Phones and tablets: bars start collapsed. */
+  mobile: boolean;
+  onTextChange: (text: string) => void;
+}
+
+type DialogName = 'about' | 'shortcuts';
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const ctrl = isMac ? '⌘' : 'Ctrl+';
+/**
+ * The editor: menu bar, toolbar, source and preview. It owns the layout
+ * preferences and turns menu, toolbar and keyboard actions into edits in
+ * the source pane.
+ */
+function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspaceProps) {
+  const [prefs, setPrefs] = useState<Preferences>(() => readPreferences(mobile));
+  const [dialog, setDialog] = useState<DialogName | null>(null);
+  // With the bars hidden (phones), a small button brings them back.
+  const viewRef = useRef<EditorView | null>(null);
+  const editable = !locked;
+  const empty = rawText.trim() === '';
+
+  const setPref = useCallback(<K extends keyof Preferences>(key: K, value: Preferences[K]) => {
+    setPrefs((current) => ({ ...current, [key]: value }));
+    writePreference(key, value);
+  }, []);
+
+  /** The text between the selection, as [from, to). */
+  const applyEdit = useCallback(
+    (edit: { from: number; to: number; insert: string; cursor?: number }) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const { from, to, insert } = edit;
+      view.dispatch({
+        changes: { from, to, insert },
+        selection: { anchor: edit.cursor ?? from + insert.length },
+        scrollIntoView: true,
+      });
+      view.focus();
+    },
+    []
+  );
+
+  const applyTool = useCallback(
+    (tool: ToolDef) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const { state } = view;
+      const { from, to } = state.selection.main;
+      if (tool.wrap) {
+        const [before, after] = tool.wrap;
+        const selected = state.sliceDoc(from, to);
+        applyEdit({
+          from,
+          to,
+          insert: before + selected + after,
+          cursor: from + before.length + selected.length,
+        });
+        return;
+      }
+      const at = tool.snippet?.indexOf('|') ?? -1;
+      const insert = at >= 0 ? tool.snippet!.replace('|', '') : (tool.snippet ?? '');
+      applyEdit({ from, to, insert, cursor: at >= 0 ? from + at : undefined });
+    },
+    [applyEdit]
+  );
+
+  const download = useCallback(
+    () => downloadFile(rawText, fileNameFor(latexTitle(rawText), 'tex')),
+    [rawText]
+  );
+
+  const runShortcut = useCallback(
+    (action: ShortcutAction) => {
+      switch (action.type) {
+        case 'export':
+          return download();
+        case 'toggleSplit':
+          return setPref('view', prefs.view === 'split' ? 'source' : 'split');
+        case 'toggleBars': {
+          const show = !(prefs.menuBar || prefs.toolbar);
+          setPref('menuBar', show);
+          return setPref('toolbar', show);
+        }
+      }
+    },
+    [download, setPref, prefs]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || dialog) return;
+      const action = shortcutFor(event);
+      if (action) {
+        event.preventDefault();
+        runShortcut(action);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [runShortcut, dialog]);
+
+  const check = (label: string, checked: boolean, onSelect: () => void, shortcut?: string) =>
+    ({ label, checked, onSelect, shortcut }) as MenuItem;
+
+  const menus: MenuDef[] = [
+    {
+      id: 'file',
+      label: 'File',
+      items: [
+        {
+          label: 'New document from template',
+          disabled: !editable || !empty,
+          onSelect: () => onTextChange(SAMPLE_LATEX),
+        },
+        'separator',
+        {
+          label: 'Download source (.tex)',
+          shortcut: `${ctrl}Shift+E`,
+          disabled: empty,
+          onSelect: download,
+        },
+      ],
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        {
+          label: 'Undo',
+          shortcut: `${ctrl}Z`,
+          disabled: !editable,
+          onSelect: () => viewRef.current && undo(viewRef.current),
+        },
+        {
+          label: 'Redo',
+          shortcut: `${ctrl}Shift+Z`,
+          disabled: !editable,
+          onSelect: () => viewRef.current && redo(viewRef.current),
+        },
+      ],
+    },
+    {
+      id: 'view',
+      label: 'View',
+      items: [
+        check('Split', prefs.view === 'split', () => setPref('view', 'split'), `${ctrl}\\`),
+        check('Source only', prefs.view === 'source', () => setPref('view', 'source')),
+        check('Preview only', prefs.view === 'preview', () => setPref('view', 'preview')),
+        'separator',
+        check('Side by side', prefs.orientation === 'side', () => setPref('orientation', 'side')),
+        check('Stacked', prefs.orientation === 'stacked', () => setPref('orientation', 'stacked')),
+        check('Preview first', prefs.swapped, () => setPref('swapped', !prefs.swapped)),
+        'separator',
+        check('Toolbar', prefs.toolbar, () => setPref('toolbar', !prefs.toolbar)),
+        {
+          label: 'Hide the bars',
+          shortcut: `${ctrl}Shift+M`,
+          onSelect: () => runShortcut({ type: 'toggleBars' }),
+        },
+      ],
+    },
+    {
+      id: 'help',
+      label: 'Help',
+      items: [
+        { label: 'Keyboard shortcuts', onSelect: () => setDialog('shortcuts') },
+        { label: 'About', onSelect: () => setDialog('about') },
+      ],
+    },
+  ];
+
+  // The divider drag: the pointer decides the share, clamped like the
+  // preference, and the keyboard moves it by steps of five.
+  const draggedSplit = useRef<number | null>(null);
+  const onDividerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggedSplit.current = prefs.split;
+  };
+  const onDividerPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (draggedSplit.current === null) return;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const box = (event.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const across = event.currentTarget.offsetHeight > event.currentTarget.offsetWidth;
+    // Side by side: the pointer's x decides the share; stacked: its y.
+    const split = across
+      ? (event.clientX - box.left) / box.width
+      : (event.clientY - box.top) / box.height;
+    draggedSplit.current = clampSplit(split);
+    setPrefs((current) => ({ ...current, split: clampSplit(split) }));
+  };
+  const onDividerPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (draggedSplit.current === null) return;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    writePreference('split', draggedSplit.current);
+    draggedSplit.current = null;
+  };
+  const onDividerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'ArrowDown'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    const step = horizontal
+      ? event.key === 'ArrowRight'
+        ? 0.05
+        : -0.05
+      : event.key === 'ArrowDown'
+        ? -0.05
+        : 0.05;
+    setPref('split', clampSplit(prefs.split + step));
+  };
+  const divider = (
+    <div
+      className="pane-divider"
+      key="divider"
+      role="separator"
+      aria-label="Resize the panes"
+      aria-orientation={prefs.orientation === 'side' ? 'vertical' : 'horizontal'}
+      aria-valuenow={Math.round(prefs.split * 100)}
+      aria-valuemin={15}
+      aria-valuemax={85}
+      tabIndex={0}
+      onPointerDown={onDividerPointerDown}
+      onPointerMove={onDividerPointerMove}
+      onPointerUp={onDividerPointerUp}
+      onKeyDown={onDividerKeyDown}
+    />
+  );
+
+  const source = (
+    <SourcePane
+      rawText={rawText}
+      epoch={epoch}
+      readOnly={!editable}
+      onTextChange={onTextChange}
+      onView={(view) => (viewRef.current = view)}
+    />
+  );
+
+  const preview = <PreviewPane src={rawText} />;
+
+  const [first, second] = prefs.swapped ? [preview, source] : [source, preview];
+  const panes =
+    prefs.view === 'split' ? (
+      <div
+        className={`panes count-2 orientation-${prefs.orientation}`}
+        style={
+          {
+            '--first': `${prefs.split}fr`,
+            '--second': `${1 - prefs.split}fr`,
+          } as React.CSSProperties
+        }
+      >
+        <div className="pane" key="first">
+          {first}
+        </div>
+        {divider}
+        <div className="pane" key="second">
+          {second}
+        </div>
+      </div>
+    ) : (
+      <div className="panes count-1">
+        <div className="pane">{prefs.view === 'source' ? source : preview}</div>
+      </div>
+    );
+
+  return (
+    <div className="workspace">
+      {locked && (
+        <p className="locked-notice" role="status">
+          This note is locked: it can be read, not edited.
+        </p>
+      )}
+      {prefs.menuBar ? (
+        <MenuBar
+          menus={menus}
+          trailing={
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Hide the bars"
+              title="Hide the bars"
+              onClick={() => runShortcut({ type: 'toggleBars' })}
+            >
+              <ChevronUp size={16} />
+            </button>
+          }
+        />
+      ) : (
+        <button
+          type="button"
+          className="toolbar-show"
+          aria-label="Show the bars"
+          onClick={() => {
+            setPref('menuBar', true);
+            setPref('toolbar', true);
+          }}
+        />
+      )}
+      {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
+      {panes}
+      {dialog === 'about' && (
+        <Dialog title="About" onClose={() => setDialog(null)}>
+          <p>
+            A LaTeX editor for Standard Notes, version {__APP_VERSION__}. The note stays plain
+            LaTeX: it remains readable, searchable and exportable, and the editor only changes how
+            you write it.
+          </p>
+          <p>
+            Not affiliated with or endorsed by the LaTeX Project. Licensed under the AGPL-3.0 or
+            later.
+          </p>
+        </Dialog>
+      )}
+      {dialog === 'shortcuts' && (
+        <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)}>
+          <dl className="cheatsheet">
+            {SHORTCUT_HELP.map((row) => (
+              <React.Fragment key={row.keys}>
+                <dt>
+                  <kbd>{row.keys}</kbd>
+                </dt>
+                <dd>{row.action}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+export default Workspace;

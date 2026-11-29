@@ -1,0 +1,63 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import Workspace from './Workspace';
+
+const noop = () => {};
+
+test('renders the source and the preview with math', async () => {
+  render(
+    <Workspace
+      rawText={'\\section{A}\n$x^2$'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={noop}
+    />
+  );
+
+  expect(screen.getByLabelText('LaTeX source')).toBeInTheDocument();
+  await waitFor(() => expect(document.querySelector('.preview-content .katex')).not.toBeNull());
+});
+
+test('the toolbar inserts LaTeX and reaches onTextChange', () => {
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'word'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+
+  // The caret starts collapsed, so the pair is inserted empty at it.
+  fireEvent.click(screen.getByRole('button', { name: /Bold/ }));
+
+  expect(texts.at(-1)).toBe('\\textbf{}word');
+});
+
+test('a locked note shows the notice and cannot be edited', () => {
+  render(
+    <Workspace
+      rawText={'locked words'}
+      epoch={0}
+      locked={true}
+      mobile={false}
+      onTextChange={noop}
+    />
+  );
+
+  expect(screen.getByRole('status')).toHaveTextContent(/locked/i);
+  expect(screen.getByLabelText('LaTeX source')).toHaveAttribute('contenteditable', 'false');
+});
+
+test('the view menu switches to the preview alone', () => {
+  render(<Workspace rawText={'x'} epoch={0} locked={false} mobile={false} onTextChange={noop} />);
+
+  fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Preview only' }));
+
+  expect(screen.queryByLabelText('LaTeX source')).not.toBeInTheDocument();
+  expect(document.querySelector('.preview-content')).not.toBeNull();
+});
