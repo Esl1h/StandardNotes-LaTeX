@@ -22,14 +22,16 @@ const loadPreviewModule = (): Promise<PreviewModule> => {
 
 interface PreviewPaneProps {
   src: string;
+  /** A click on a block moves the caret to it in the source. */
+  onJump?: (offset: number) => void;
 }
 
 /**
  * The rendered document. Redrawn after a typing pause, keeping the scroll
  * position, and a failing render reports the error instead of breaking the
- * pane.
+ * pane. A click on a rendered block moves the caret to it in the source.
  */
-function PreviewPane({ src }: PreviewPaneProps) {
+function PreviewPane({ src, onJump }: PreviewPaneProps) {
   const [preview, setPreview] = useState<Preview>({ html: '' });
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -67,7 +69,17 @@ function PreviewPane({ src }: PreviewPaneProps) {
 
   return (
     <div className="preview-pane pane">
-      <div className="preview-scroll" ref={scrollRef}>
+      <div
+        className="preview-scroll"
+        ref={scrollRef}
+        onClick={(event) => {
+          const block = (event.target as HTMLElement).closest('.latex-block');
+          const offset = block?.getAttribute('data-offset');
+          if (offset !== null && offset !== undefined) {
+            onJump?.(Number(offset));
+          }
+        }}
+      >
         {preview.error && (
           <p className="preview-status preview-error" role="alert">
             {preview.error}

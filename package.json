@@ -52,6 +52,7 @@
     "@lezer/lr": "^1.4.2",
     "@standardnotes/stylekit": "^5.29.3",
     "@unified-latex/unified-latex-to-hast": "^1.8.4",
+    "@unified-latex/unified-latex-types": "^1.8.4",
     "@unified-latex/unified-latex-util-parse": "^1.8.4",
     "codemirror": "^6.0.2",
     "codemirror-lang-latex": "^0.6.2",

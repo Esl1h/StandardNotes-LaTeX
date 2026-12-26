@@ -36,6 +36,26 @@ test('menu bar opens with the keyboard and switches the view', async ({ page }) 
   await expect.poll(() => page.evaluate(() => window.componentData.view)).toBe('split');
 });
 
+test('clicking the preview moves the caret in the source', async ({ page }) => {
+  const plugin = await openHost(page, { text: 'first words\n\nsecond words' });
+
+  await expect(plugin.locator('.preview-content').getByText('second words')).toBeVisible();
+  await plugin.locator('.preview-content').getByText('second words').click();
+
+  const source = plugin.locator('.cm-content');
+  await expect(source).toBeFocused();
+  const caret = await source.evaluate((el) => {
+    const selection = el.ownerDocument.getSelection();
+    return {
+      line: selection?.anchorNode?.parentElement?.closest('.cm-line')?.textContent ?? '',
+      offset: selection?.anchorOffset,
+    };
+  });
+  // The caret sits at the start of the clicked paragraph's line.
+  expect(caret.line).toBe('second words');
+  expect(caret.offset).toBe(0);
+});
+
 test('bars collapse and come back', async ({ page }) => {
   const plugin = await openHost(page, { text: 'x' });
 
