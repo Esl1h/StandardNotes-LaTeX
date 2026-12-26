@@ -19,6 +19,20 @@ test('the preview blocks know their source offsets', () => {
   expect(offsets).toEqual([0, src.indexOf('more')]);
 });
 
+test('a formula in a mixed paragraph is editable in place', () => {
+  const src = 'Energia $x^{2}$ aqui.';
+  const out = render(src);
+  const math = out.querySelector('.math')!;
+  expect(math.getAttribute('data-from')).toBe(String(src.indexOf('$')));
+  expect(math.getAttribute('data-to')).toBe(String(src.indexOf('$') + '$x^{2}$'.length));
+  expect(math.getAttribute('data-kind')).toBe('inline');
+});
+
+test('a formula carrying a label stays source-only', () => {
+  const out = render('\\begin{equation}x=1 \\label{e}\\end{equation}');
+  expect(out.querySelector('.math[data-from]')).toBeNull();
+});
+
 test('renders structure, styles and math', () => {
   const out = render('\\section{Hi}\n\n\\textbf{b} and $x^2$.');
   expect(out.querySelector('h3')?.textContent).toBe('Hi');
