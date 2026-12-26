@@ -11,9 +11,10 @@ import {
 } from '../core/preferences';
 import { shortcutFor, SHORTCUT_HELP, type ShortcutAction } from '../core/shortcuts';
 import { latexTitle } from '../core/preview';
-import { SAMPLE_LATEX } from '../latex/sample';
 import { TOOLS, type ToolDef } from '../latex/tools';
 import { formatMathReplacement } from '../latex/mathFormat';
+import { missingPackages, preambleInsertOffset } from '../latex/packages';
+import { TEMPLATES } from '../latex/templates';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
 import Toolbar from './Toolbar';
@@ -58,15 +59,15 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     writePreference(key, value);
   }, []);
 
-  /** The text between the selection, as [from, to). */
-  const applyEdit = useCallback(
-    (edit: { from: number; to: number; insert: string; cursor?: number }) => {
+  /** One or more edits into the source, against the current document. */
+  const applyEdits = useCallback(
+    (edits: Array<{ from: number; to: number; insert: string; cursor?: number }>) => {
       const view = viewRef.current;
       if (!view) return;
-      const { from, to, insert } = edit;
+      const last = edits[edits.length - 1];
       view.dispatch({
-        changes: { from, to, insert },
-        selection: { anchor: edit.cursor ?? from + insert.length },
+        changes: edits.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
+        selection: { anchor: last.cursor ?? last.from + last.insert.length },
         scrollIntoView: true,
       });
       view.focus();
@@ -80,22 +81,37 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       if (!view) return;
       const { state } = view;
       const { from, to } = state.selection.main;
+      let edit: { from: number; to: number; insert: string; cursor?: number };
       if (tool.wrap) {
         const [before, after] = tool.wrap;
         const selected = state.sliceDoc(from, to);
-        applyEdit({
+        edit = {
           from,
           to,
           insert: before + selected + after,
           cursor: from + before.length + selected.length,
-        });
-        return;
+        };
+      } else {
+        const at = tool.snippet?.indexOf('|') ?? -1;
+        const insert = at >= 0 ? tool.snippet!.replace('|', '') : (tool.snippet ?? '');
+        edit = { from, to, insert, cursor: at >= 0 ? from + at : undefined };
       }
-      const at = tool.snippet?.indexOf('|') ?? -1;
-      const insert = at >= 0 ? tool.snippet!.replace('|', '') : (tool.snippet ?? '');
-      applyEdit({ from, to, insert, cursor: at >= 0 ? from + at : undefined });
+      const edits = [edit];
+      // The packages the insert needs go to the preamble first, with a
+      // status line saying so.
+      const missing = missingPackages(tool.id, rawText);
+      if (missing.length) {
+        const at = preambleInsertOffset(rawText);
+        edits.unshift({
+          from: at,
+          to: at,
+          insert: missing.map((name) => `\\usepackage{${name}}`).join('\n') + '\n',
+        });
+        setNotice(`Added \\usepackage{${missing.join(', ')}} to the preamble.`);
+      }
+      applyEdits(edits);
     },
-    [applyEdit]
+    [applyEdits, rawText]
   );
 
   const download = useCallback(
@@ -143,11 +159,11 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       id: 'file',
       label: 'File',
       items: [
-        {
-          label: 'New document from template',
+        ...TEMPLATES.map((template) => ({
+          label: template.label,
           disabled: !editable || !empty,
-          onSelect: () => onTextChange(SAMPLE_LATEX),
-        },
+          onSelect: () => onTextChange(template.body),
+        })),
         'separator',
         {
           label: 'Download source (.tex)',
@@ -298,6 +314,14 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
   };
 
   const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
+  const [notice, setNoticeState] = useState<string | undefined>();
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setNotice = (text: string) => {
+    setNoticeState(text);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNoticeState(undefined), 4000);
+  };
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
   const openMathEditor = (math: MathEdit) => {
     if (locked) return;
     setMathEdit(math);
@@ -306,11 +330,13 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     const edit = mathEdit;
     setMathEdit(null);
     if (!edit) return;
-    applyEdit({
-      from: edit.from,
-      to: edit.to,
-      insert: formatMathReplacement(edit.kind, edit.env, latex),
-    });
+    applyEdits([
+      {
+        from: edit.from,
+        to: edit.to,
+        insert: formatMathReplacement(edit.kind, edit.env, latex),
+      },
+    ]);
   };
 
   const source = (
@@ -371,6 +397,11 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       {locked && (
         <p className="locked-notice" role="status">
           This note is locked: it can be read, not edited.
+        </p>
+      )}
+      {notice && (
+        <p className="locked-notice" role="status">
+          {notice}
         </p>
       )}
       {prefs.menuBar ? (
