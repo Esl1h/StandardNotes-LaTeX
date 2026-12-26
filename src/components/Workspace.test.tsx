@@ -19,6 +19,26 @@ test('renders the source and the preview with math', async () => {
   await waitFor(() => expect(document.querySelector('.preview-content .katex')).not.toBeNull());
 });
 
+test('the Align insert adds amsmath to the preamble and says so', () => {
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'\\documentclass{article}\n\\begin{document}\n'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /Aligned equations/ }));
+
+  // The package goes to the preamble; the snippet lands at the caret.
+  expect(texts.at(-1)).toContain('\\documentclass{article}\n\\usepackage{amsmath}\n');
+  expect(texts.at(-1)).toContain('\\begin{align}');
+  expect(screen.getByRole('status')).toHaveTextContent(/usepackage\{amsmath\}/);
+});
+
 test('the toolbar inserts LaTeX and reaches onTextChange', () => {
   const texts: string[] = [];
   render(
