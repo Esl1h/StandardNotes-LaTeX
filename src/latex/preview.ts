@@ -18,10 +18,49 @@ export interface PreviewBlock {
   from: number;
   to: number;
   nodes: Ast.Node[];
+  /** The formulas in the block, in source order, for the formula editor. */
+  maths: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }>;
 }
 
 /** Nodes that never render on their own; a parbreak closes a block. */
 const SPACERS = ['whitespace', 'parbreak', 'comment'];
+
+/** The formulas of a block, in source order, with their ranges. */
+function mathRanges(
+  nodes: Ast.Node[]
+): Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }> {
+  const ranges: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }> = [];
+  const walk = (node: Ast.Node) => {
+    if (node.type === 'inlinemath' && node.position) {
+      ranges.push({
+        from: node.position.start.offset,
+        to: node.position.end.offset,
+        kind: 'inline',
+      });
+    } else if (node.type === 'mathenv' && node.position) {
+      ranges.push({
+        from: node.position.start.offset,
+        to: node.position.end.offset,
+        kind: 'env',
+        env: (node as { env?: string }).env,
+      });
+    }
+    for (const child of [
+      ...(((node as Ast.Node & { content?: Ast.Node[] }).content ?? []) as Ast.Node[]),
+      ...((node as Ast.Node & { args?: Array<{ content?: Ast.Node[] }> }).args ?? []).flatMap(
+        (arg) => arg.content ?? []
+      ),
+    ]) {
+      if (child && typeof child === 'object' && 'type' in child) {
+        walk(child);
+      }
+    }
+  };
+  for (const node of nodes) {
+    walk(node);
+  }
+  return ranges;
+}
 
 /**
  * The nodes to render, one block per paragraph break. The document
@@ -51,7 +90,12 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
       current.to = node.position.end.offset;
       current.nodes.push(node);
     } else {
-      current = { from: node.position.start.offset, to: node.position.end.offset, nodes: [node] };
+      current = {
+        from: node.position.start.offset,
+        to: node.position.end.offset,
+        nodes: [node],
+        maths: [],
+      };
     }
     if (node.type === 'parbreak') {
       blocks.push(current);
@@ -61,7 +105,11 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
   if (current) {
     blocks.push(current);
   }
-  return blocks.filter((block) => block.nodes.some((node) => !SPACERS.includes(node.type)));
+  const real = blocks.filter((block) => block.nodes.some((node) => !SPACERS.includes(node.type)));
+  for (const block of real) {
+    block.maths = mathRanges(block.nodes);
+  }
+  return real;
 }
 
 /**
@@ -73,13 +121,15 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
  */
 export function buildPreview(src: string): Preview {
   let html: string;
+  let blocks: PreviewBlock[];
   try {
     const tree = parse(src);
-    html = previewBlocks(tree)
+    blocks = previewBlocks(tree);
+    html = blocks
       .map((block) => {
         const rendered = convertToHtml({ type: 'root', content: block.nodes });
         return rendered
-          ? `<div class="latex-block" data-offset="${block.from}">${rendered}</div>`
+          ? `<div class="latex-block" data-offset="${block.from}" data-to="${block.to}">${rendered}</div>`
           : '';
       })
       .join('');
@@ -90,19 +140,52 @@ export function buildPreview(src: string): Preview {
   // The rendered page lives in an isolated template document, so the math
   // replacement below cannot touch the editor.
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  for (const math of doc.querySelectorAll('.inline-math, .display-math')) {
-    const display = math.classList.contains('display-math');
-    const wrap = doc.createElement(display ? 'div' : 'span');
-    wrap.className = 'math';
-    // Labels belong to the source; KaTeX would print them as text.
-    const latex = (math.textContent ?? '').replace(/\\label\{[^}]*\}/g, '');
-    // KaTeX writes the error in red when the formula cannot be parsed.
-    wrap.innerHTML = katex.renderToString(latex, {
-      displayMode: display,
-      throwOnError: false,
-      strict: false,
+  const domBlocks = Array.from(doc.querySelectorAll('.latex-block'));
+  const editable = new Map(
+    blocks
+      .map((block) => ({
+        from: block.from,
+        maths: block.maths.filter(
+          (math) => !/\b(?:label|tag|nonumber)\b/.test(src.slice(math.from, math.to))
+        ),
+      }))
+      .filter((block) => block.maths.length > 0)
+      .map((block) => [block.from, block.maths])
+  );
+  for (const block of domBlocks) {
+    // Each formula keeps its source range on the element, so the formula
+    // editor hands the edit back to the right spot. Blocks that are not
+    // pure math still jump.
+    const blockMaths = editable.get(Number(block.getAttribute('data-offset'))) ?? [];
+    const formulas = Array.from(block.querySelectorAll<HTMLElement>('.inline-math, .display-math'));
+    formulas.forEach((math, index) => {
+      const range = blockMaths[index];
+      if (range) {
+        math.dataset.from = String(range.from);
+        math.dataset.to = String(range.to);
+        math.dataset.kind = range.kind;
+        if (range.env) math.dataset.env = range.env;
+      }
     });
-    math.replaceWith(wrap);
+
+    for (const math of formulas) {
+      const display = math.classList.contains('display-math');
+      const wrap = doc.createElement(display ? 'div' : 'span');
+      wrap.className = 'math';
+      // The element is replaced wholesale, so its dataset moves over.
+      for (const key of ['from', 'to', 'kind', 'env']) {
+        if (math.dataset[key] !== undefined) wrap.dataset[key] = math.dataset[key];
+      }
+      // Kept on the element: clicking the formula hands it to the editor.
+      wrap.dataset.latex = (math.textContent ?? '').replace(/\\label\{[^}]*\}/g, '');
+      // KaTeX writes the error in red when the formula cannot be parsed.
+      wrap.innerHTML = katex.renderToString(wrap.dataset.latex, {
+        displayMode: display,
+        throwOnError: false,
+        strict: false,
+      });
+      math.replaceWith(wrap);
+    }
   }
 
   return {

@@ -13,6 +13,7 @@ import { shortcutFor, SHORTCUT_HELP, type ShortcutAction } from '../core/shortcu
 import { latexTitle } from '../core/preview';
 import { SAMPLE_LATEX } from '../latex/sample';
 import { TOOLS, type ToolDef } from '../latex/tools';
+import { formatMathReplacement } from '../latex/mathFormat';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
 import Toolbar from './Toolbar';
@@ -20,6 +21,8 @@ import SourcePane from './SourcePane';
 import PreviewPane from './PreviewPane';
 import Outline from './Outline';
 import Dialog from './Dialog';
+import MathEditor from './MathEditor';
+import { type MathEdit } from './PreviewPane';
 
 declare const __APP_VERSION__: string;
 
@@ -294,6 +297,22 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     jumpTo(offset);
   };
 
+  const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
+  const openMathEditor = (math: MathEdit) => {
+    if (locked) return;
+    setMathEdit(math);
+  };
+  const saveMathEdit = (latex: string) => {
+    const edit = mathEdit;
+    setMathEdit(null);
+    if (!edit) return;
+    applyEdit({
+      from: edit.from,
+      to: edit.to,
+      insert: formatMathReplacement(edit.kind, edit.env, latex),
+    });
+  };
+
   const source = (
     <SourcePane
       rawText={rawText}
@@ -314,7 +333,9 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     />
   );
 
-  const preview = <PreviewPane src={rawText} onJump={jumpFromPreview} />;
+  const preview = (
+    <PreviewPane src={rawText} onJump={jumpFromPreview} onEditMath={openMathEditor} />
+  );
 
   const [first, second] = prefs.swapped ? [preview, source] : [source, preview];
   const panes =
@@ -398,6 +419,13 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
             later.
           </p>
         </Dialog>
+      )}
+      {mathEdit && (
+        <MathEditor
+          latex={mathEdit.latex}
+          onSave={saveMathEdit}
+          onCancel={() => setMathEdit(null)}
+        />
       )}
       {dialog === 'shortcuts' && (
         <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)}>
