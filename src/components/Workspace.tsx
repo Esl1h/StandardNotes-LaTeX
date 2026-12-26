@@ -274,17 +274,47 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     />
   );
 
+  /** The outline's jump: the caret goes to the heading's line. */
+  const jumpTo = (offset: number) => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ selection: { anchor: offset }, scrollIntoView: true });
+    view.focus();
+  };
+
+  // From the preview: in preview-only mode the source pane is not mounted,
+  // so the jump waits for it to come back with the split view.
+  const pendingJump = useRef<number | null>(null);
+  const jumpFromPreview = (offset: number) => {
+    if (prefs.view === 'preview') {
+      pendingJump.current = offset;
+      setPref('view', 'split');
+      return;
+    }
+    jumpTo(offset);
+  };
+
   const source = (
     <SourcePane
       rawText={rawText}
       epoch={epoch}
       readOnly={!editable}
       onTextChange={onTextChange}
-      onView={(view) => (viewRef.current = view)}
+      onView={(view) => {
+        viewRef.current = view;
+        if (!view) return;
+        // A jump requested from the preview before the pane existed.
+        if (pendingJump.current !== null) {
+          const offset = pendingJump.current;
+          pendingJump.current = null;
+          view.dispatch({ selection: { anchor: offset }, scrollIntoView: true });
+          view.focus();
+        }
+      }}
     />
   );
 
-  const preview = <PreviewPane src={rawText} />;
+  const preview = <PreviewPane src={rawText} onJump={jumpFromPreview} />;
 
   const [first, second] = prefs.swapped ? [preview, source] : [source, preview];
   const panes =
@@ -311,14 +341,6 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         <div className="pane">{prefs.view === 'source' ? source : preview}</div>
       </div>
     );
-
-  /** The outline's jump: the caret goes to the heading's line. */
-  const jumpTo = (offset: number) => {
-    const view = viewRef.current;
-    if (!view) return;
-    view.dispatch({ selection: { anchor: offset }, scrollIntoView: true });
-    view.focus();
-  };
 
   return (
     <div

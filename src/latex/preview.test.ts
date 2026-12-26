@@ -8,6 +8,17 @@ const render = (src: string) => {
   return container;
 };
 
+test('the preview blocks know their source offsets', () => {
+  const src = '\\section{A}\ntext one.\n\nmore text $x$.\n';
+  const out = render(src);
+  const offsets = Array.from(out.querySelectorAll('.latex-block')).map((el) =>
+    Number(el.getAttribute('data-offset'))
+  );
+  // The section macro starts the first block; the second paragraph starts
+  // after the blank line.
+  expect(offsets).toEqual([0, src.indexOf('more')]);
+});
+
 test('renders structure, styles and math', () => {
   const out = render('\\section{Hi}\n\n\\textbf{b} and $x^2$.');
   expect(out.querySelector('h3')?.textContent).toBe('Hi');
