@@ -106,6 +106,29 @@ test('a locked note shows the notice and cannot be edited', () => {
   expect(screen.getByLabelText('LaTeX source')).toHaveAttribute('contenteditable', 'false');
 });
 
+test('a formatter failure surfaces in the status line', async () => {
+  vi.spyOn(await import('../latex/format'), 'formatLatex').mockRejectedValue(
+    new Error('boom at line 3')
+  );
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'\\section{A}\ntext'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Format source' }));
+
+  await screen.findByRole('status');
+  expect(screen.getByRole('status')).toHaveTextContent(/Formatting failed: boom at line 3/);
+  expect(texts).toEqual([]);
+});
+
 test('the outline jump works from preview-only mode', () => {
   setPreferenceStore(memoryStore({ view: 'preview', outline: 'true' }));
   render(
