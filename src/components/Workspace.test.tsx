@@ -1,8 +1,24 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Workspace from './Workspace';
+import { setPreferenceStore } from '../core/preferences';
 
 const noop = () => {};
+
+const memoryStore = (initial: Record<string, unknown> = {}) => {
+  const data: Record<string, unknown> = { ...initial };
+  return {
+    get: (key: string) => data[key],
+    set: (key: string, value: string) => {
+      data[key] = value;
+    },
+  };
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  setPreferenceStore(null);
+});
 
 test('renders the source and the preview with math', async () => {
   render(
@@ -90,7 +106,31 @@ test('a locked note shows the notice and cannot be edited', () => {
   expect(screen.getByLabelText('LaTeX source')).toHaveAttribute('contenteditable', 'false');
 });
 
-test('the outline lists headings and jumps to one', () => {
+test('a formatter failure surfaces in the status line', async () => {
+  vi.spyOn(await import('../latex/format'), 'formatLatex').mockRejectedValue(
+    new Error('boom at line 3')
+  );
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'\\section{A}\ntext'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Format source' }));
+
+  await screen.findByRole('status');
+  expect(screen.getByRole('status')).toHaveTextContent(/Formatting failed: boom at line 3/);
+  expect(texts).toEqual([]);
+});
+
+test('the outline jump works from preview-only mode', () => {
+  setPreferenceStore(memoryStore({ view: 'preview', outline: 'true' }));
   render(
     <Workspace
       rawText={'\\section{One}\ntext\n\\subsection{Two}'}
@@ -101,11 +141,26 @@ test('the outline lists headings and jumps to one', () => {
     />
   );
 
-  fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Outline' }));
+  fireEvent.click(screen.getByRole('button', { name: /Two/ }));
+
+  // The jump asked for the split view; the caret lands once it is back.
+  expect(document.querySelector('.cm-content')).toHaveFocus();
+});
+
+test('the outline lists headings and jumps to one in the split view', () => {
+  setPreferenceStore(memoryStore({ outline: 'true' }));
+  render(
+    <Workspace
+      rawText={'\\section{One}\ntext\n\\subsection{Two}'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={noop}
+    />
+  );
 
   fireEvent.click(screen.getByRole('button', { name: /Two/ }));
-  // The source keeps focus, with the caret on the heading's line.
+
   expect(document.querySelector('.cm-content')).toHaveFocus();
 });
 

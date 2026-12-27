@@ -28,6 +28,20 @@ export default class ComponentRelay {
   private pendingSaveItems?: DecryptedTransferPayload[]
   private pendingSaveTimeout?: NodeJS.Timeout
   private pendingSaveParams?: any
+
+  /**
+   * Empties the payloads of already sent messages, keeping their ids and
+   * callbacks, which replies still need. Every save pushes a full note
+   * copy here, so a long session would otherwise hold hundreds of copies
+   * in the iframe. Called by the editor before each new save.
+   */
+  public releaseSavedPayloads(): void {
+    for (const message of this.sentMessages) {
+      if (message.data && typeof message.data === 'object' && 'items' in message.data) {
+        (message.data as Record<string, unknown>).items = [];
+      }
+    }
+  }
   private messageHandler?: (event: any) => void
   private keyDownEventListener?: (event: KeyboardEvent) => void
   private keyUpEventListener?: (event: KeyboardEvent) => void

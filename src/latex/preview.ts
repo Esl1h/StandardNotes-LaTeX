@@ -16,7 +16,6 @@ export interface Preview {
 export interface PreviewBlock {
   /** Offset of the block's first command or text, for click-to-jump. */
   from: number;
-  to: number;
   nodes: Ast.Node[];
   /** The formulas in the block, in source order, for the formula editor. */
   maths: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }>;
@@ -87,12 +86,10 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
       continue;
     }
     if (current) {
-      current.to = node.position.end.offset;
       current.nodes.push(node);
     } else {
       current = {
         from: node.position.start.offset,
-        to: node.position.end.offset,
         nodes: [node],
         maths: [],
       };
@@ -129,7 +126,7 @@ export function buildPreview(src: string): Preview {
       .map((block) => {
         const rendered = convertToHtml({ type: 'root', content: block.nodes });
         return rendered
-          ? `<div class="latex-block" data-offset="${block.from}" data-to="${block.to}">${rendered}</div>`
+          ? `<div class="latex-block" data-offset="${block.from}">${rendered}</div>`
           : '';
       })
       .join('');
@@ -141,31 +138,26 @@ export function buildPreview(src: string): Preview {
   // replacement below cannot touch the editor.
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const domBlocks = Array.from(doc.querySelectorAll('.latex-block'));
-  const editable = new Map(
-    blocks
-      .map((block) => ({
-        from: block.from,
-        maths: block.maths.filter(
-          (math) => !/\b(?:label|tag|nonumber)\b/.test(src.slice(math.from, math.to))
-        ),
-      }))
-      .filter((block) => block.maths.length > 0)
-      .map((block) => [block.from, block.maths])
-  );
+  const mathsByBlock = new Map(blocks.map((block) => [block.from, block.maths]));
   for (const block of domBlocks) {
     // Each formula keeps its source range on the element, so the formula
-    // editor hands the edit back to the right spot. Blocks that are not
-    // pure math still jump.
-    const blockMaths = editable.get(Number(block.getAttribute('data-offset'))) ?? [];
+    // editor hands the edit back to the right spot. The pairing runs over
+    // ALL formulas in source order, including ones that stay source-only
+    // (a label or tag survives no rewrite), so the indexes never shift.
+    const maths = mathsByBlock.get(Number(block.getAttribute('data-offset'))) ?? [];
     const formulas = Array.from(block.querySelectorAll<HTMLElement>('.inline-math, .display-math'));
+    if (formulas.length !== maths.length) {
+      continue;
+    }
     formulas.forEach((math, index) => {
-      const range = blockMaths[index];
-      if (range) {
-        math.dataset.from = String(range.from);
-        math.dataset.to = String(range.to);
-        math.dataset.kind = range.kind;
-        if (range.env) math.dataset.env = range.env;
+      const range = maths[index];
+      if (/\b(?:label|tag|nonumber)\b/.test(src.slice(range.from, range.to))) {
+        return;
       }
+      math.dataset.from = String(range.from);
+      math.dataset.to = String(range.to);
+      math.dataset.kind = range.kind;
+      if (range.env) math.dataset.env = range.env;
     });
 
     for (const math of formulas) {

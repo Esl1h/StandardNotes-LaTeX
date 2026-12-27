@@ -60,9 +60,11 @@ export function parseHeadings(src: string): Heading[] {
   let offset = 0;
   for (const raw of src.split('\n')) {
     const withoutComment = !inVerbatim && raw.includes('%') ? raw.slice(0, raw.indexOf('%')) : raw;
-    if (/\s*\\begin\{(verbatim|lstlisting|minted)\}/.test(raw)) {
+    // The verbatim state reads the line without its comment too: a
+    // commented-out \begin{verbatim} must not swallow the headings.
+    if (/^\s*\\begin\{(verbatim|lstlisting|minted)\}/.test(withoutComment)) {
       inVerbatim = true;
-    } else if (/\s*\\end\{(verbatim|lstlisting|minted)\}/.test(raw)) {
+    } else if (/^\s*\\end\{(verbatim|lstlisting|minted)\}/.test(withoutComment)) {
       inVerbatim = false;
     } else if (!inVerbatim) {
       const match = HEADING.exec(withoutComment);
