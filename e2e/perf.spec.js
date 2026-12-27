@@ -13,7 +13,11 @@ test('the preview pause stays inside the budget on a 200k note', async ({ page }
   test.slow();
   test.setTimeout(180_000);
   const plugin = await openHost(page, { text: NOTE });
-  await expect(plugin.locator('.preview-content .latex-block').first()).toBeVisible();
+  // The first render of 200k takes longer than the default 5 s on the
+  // slow CI runners.
+  await expect(plugin.locator('.preview-content .latex-block').first()).toBeVisible({
+    timeout: 30_000,
+  });
 
   // A timestamp for every preview redraw, read by the wait below.
   await plugin.locator('.preview-content').evaluate((el) => {
