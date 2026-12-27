@@ -27,6 +27,12 @@ test('skips comments, verbatim and unmatched braces', () => {
   expect(parseHeadings(src).map((h) => h.title)).toEqual(['Real']);
 });
 
+test('a commented-out verbatim does not swallow the headings', () => {
+  const src = '% \\begin{verbatim}\n\\section{After}\n\\end{verbatim}\n\\section{Kept}';
+  // The commented \begin never turns the state on, so {After} is read.
+  expect(parseHeadings(src).map((h) => h.title)).toEqual(['After', 'Kept']);
+});
+
 test('an empty document has no headings', () => {
   expect(parseHeadings('')).toEqual([]);
 });
