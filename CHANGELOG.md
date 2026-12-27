@@ -4,11 +4,31 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-27
+
+### Fixed
+
+- The formula save works from preview-only mode
+- The outline jump works from preview-only mode
+- Pair each formula with its own source range
+- Each save drops the payloads of the saves before it
+- A commented-out verbatim no longer swallows the outline
+
+### Documentation
+
+- The source formatter in the feature list
+
 ## [0.2.1] - 2026-12-27
 
 ### Added
 
 - Edit > Format source, with prettier in a lazy chunk
+
+### Fixed
+
+- Polyfill the Range measure jsdom lacks
+- Type the Range polyfill as a DOMRectList
+- Type the Range polyfill as a DOMRectList
 
 ## [0.2.0] - 2026-12-27
 
