@@ -463,7 +463,7 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       )}
       {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
       <div className="workspace-body">
-        {prefs.outline && <Outline src={rawText} onJump={jumpTo} />}
+        {prefs.outline && <Outline src={rawText} onJump={jumpFromPreview} />}
         {panes}
       </div>
       {dialog === 'about' && (
