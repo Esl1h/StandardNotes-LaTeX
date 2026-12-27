@@ -98,13 +98,13 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     const edit = mathEdit;
     setMathEdit(null);
     if (!edit) return;
-    applyEdits([
-      {
-        from: edit.from,
-        to: edit.to,
-        insert: formatMathReplacement(edit.kind, edit.env, latex),
-      },
-    ]);
+    const insert = formatMathReplacement(edit.kind, edit.env, latex);
+    if (viewRef.current) {
+      applyEdits([{ from: edit.from, to: edit.to, insert }]);
+    } else {
+      // Preview-only: no source pane mounted, so the note changes whole.
+      onTextChange(rawText.slice(0, edit.from) + insert + rawText.slice(edit.to));
+    }
   };
 
   const applyTool = useCallback(
