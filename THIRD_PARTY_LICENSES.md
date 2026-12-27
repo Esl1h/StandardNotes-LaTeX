@@ -7808,7 +7808,7 @@ By: Ika
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-## prettier - 3.9.10 (MIT)
+## prettier - 3.10.3 (MIT)
 
 Copyright © James Long and contributors
 
