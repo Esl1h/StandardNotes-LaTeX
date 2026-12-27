@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-27
+
+### Performance
+
+- The preview updates one block per pause
+
 ## [0.2.3] - 2026-12-27
 
 ### Added
@@ -13,6 +19,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The preamble renders one statement per line
+- Wait for the 200k first render past the CI runner's 5 s
 
 ## [0.2.2] - 2026-12-27
 
