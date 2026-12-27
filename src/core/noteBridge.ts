@@ -29,6 +29,8 @@ export interface NoteBridgeDelegate {
 export interface Relay {
   streamContextItem(callback: (note: StreamedNote) => void): void;
   saveItemWithPresave(note: StreamedNote, presave: () => void): void;
+  /** Drops the payloads of prior saves, so a long session does not hold a note copy per save. */
+  releaseSavedPayloads(): void;
   getComponentDataValueForKey(key: string): unknown;
   setComponentDataValueForKey(key: string, value: unknown): void;
   readonly environment?: string;
@@ -113,6 +115,8 @@ export class NoteBridge {
     }
     this.lastSaved = text;
     this.echoGuard.recordSave(text);
+    // Before the new save: the prior payloads each hold a full note copy.
+    this.relay.releaseSavedPayloads();
     this.relay.saveItemWithPresave(note, () => {
       note.content.text = text;
       note.content.preview_plain = this.preview(text);
