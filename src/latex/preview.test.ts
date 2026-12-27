@@ -96,19 +96,23 @@ test('the preview stays bounded on a long document', () => {
   );
 });
 
-test('the preamble renders one statement per line', () => {
+test('the preamble renders one statement per line, and the wrapper never renders', () => {
   // The run ends in a parbreak (a blank line), which is a spacer too.
-  const src = '\\documentclass{article}\n\\usepackage{amsmath}\n\\title{T}\n\n\\begin{document}';
+  const src =
+    '\\documentclass{article}\n\\usepackage{amsmath}\n\\title{T}\n\n\\begin{document}\n\\maketitle\n\\end{document}\n';
   const out = render(src);
   const blocks = Array.from(out.querySelectorAll('.latex-block'));
-  // One block per statement, plus the empty document wrapper at the end.
+  // One block per preamble statement and per body statement; the
+  // \\begin/\\end{document} lines are structure, not text.
   expect(blocks.length).toBe(4);
   const offsets = blocks.map((el) => el.getAttribute('data-offset'));
-  expect(offsets.slice(0, 3)).toEqual([
+  expect(offsets).toEqual([
     '0',
     String(src.indexOf('\\usepackage')),
     String(src.indexOf('\\title')),
+    String(src.indexOf('\\maketitle')),
   ]);
+  expect(out.textContent).not.toContain('document');
 });
 
 test("a labeled formula does not steal the next formula's range", () => {

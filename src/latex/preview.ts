@@ -64,6 +64,49 @@ function mathRanges(
 }
 
 /**
+ * Where the document body sits in the source, so the \begin{document}
+ * and \end{document} lines never render as text: the environment's
+ * opening and closing lines sit between its position and its content,
+ * and a block slice that swallowed them printed the word "document".
+ */
+export function documentRanges(src: string): {
+  preambleEnd: number;
+  bodyStart: number;
+  bodyEnd: number;
+} {
+  const begin = src.indexOf('\\begin{document}');
+  if (begin === -1) {
+    return { preambleEnd: src.length, bodyStart: src.length, bodyEnd: src.length };
+  }
+  const newline = src.indexOf('\n', begin);
+  const preambleEnd = begin;
+  const bodyStart = newline === -1 ? src.length : newline + 1;
+  const end = src.lastIndexOf('\\end{document}');
+  const bodyEnd = end === -1 || end < bodyStart ? src.length : end;
+  return { preambleEnd, bodyStart, bodyEnd };
+}
+
+/** The blocks of the whole note: the preamble's, then the body's, with
+ * offsets already back in note coordinates. */
+export function sourceBlocks(src: string): PreviewBlock[] {
+  const { preambleEnd, bodyStart, bodyEnd } = documentRanges(src);
+  const preamble = previewBlocks(parse(src.slice(0, preambleEnd)), preambleEnd);
+  const body = previewBlocks(parse(src.slice(bodyStart, bodyEnd)), bodyEnd - bodyStart).map(
+    (block) => ({
+      ...block,
+      from: block.from + bodyStart,
+      to: block.to + bodyStart,
+      maths: block.maths.map((math) => ({
+        ...math,
+        from: math.from + bodyStart,
+        to: math.to + bodyStart,
+      })),
+    })
+  );
+  return [...preamble, ...body];
+}
+
+/**
  * The nodes to render, one block per paragraph break. The document
  * environment expands, so its body becomes the paragraphs; everything
  * outside it is a block of its own. A block's end is the next block's
@@ -213,7 +256,7 @@ export function renderBlockHtml(src: string, range: { from: number; to: number }
 export function buildPreview(src: string): Preview {
   try {
     return {
-      html: previewBlocks(parse(src), src.length)
+      html: sourceBlocks(src)
         .map(
           (block) =>
             `<div class="latex-block" data-offset="${block.from}">${renderBlockHtml(src, block)}</div>`
