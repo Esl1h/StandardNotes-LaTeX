@@ -11,12 +11,16 @@ open-source, end-to-end encrypted notes app. The note stays plain LaTeX:
 it remains readable, searchable, exportable and portable; the editor only
 changes how you write it.
 
-## Status
+## Screenshots
 
-Work in progress toward version 0.1.0. The base is the same skeleton as
-the other editors of the set (StandardNotes-Stave, StandardNotes-Milkdown):
-React, Vite, CodeMirror, the Standard Notes component relay, with the
-safety rails (echo guard, sandboxed iframe tests, CSP) already in place.
+The floating bar, the LaTeX source and the live preview (the note stays
+plain LaTeX):
+
+![The editor: source pane, floating bar and preview](.github/screenshots/latex.png)
+
+The same note on a dark theme:
+
+![The editor on a dark theme](.github/screenshots/latex-dark.png)
 
 ## What it has
 
@@ -25,20 +29,34 @@ safety rails (echo guard, sandboxed iframe tests, CSP) already in place.
    duplicate labels, references without a label)
 2. A structured preview next to the source: math drawn by KaTeX, tables,
    lists, verbatim blocks; commands with no renderer keep their argument
-   text, and the note keeps the LaTeX source as written
+   text, and the note keeps the LaTeX source as written. Long notes
+   typeset only the blocks near the viewport, and a typing pause redraws
+   only the edited block
 3. Three modes, from the View menu: **Split**, **Source only** and
    **Preview only**, side by side or stacked, with a draggable divider
-4. A formatting bar that inserts structure (sections, lists, tables,
-   math) at the cursor or around the selection
-5. Find and replace in the source (`Ctrl/Cmd+F`)
-6. **Edit > Format source**: the whole note formatted by prettier (unified-latex), applied through the editor so undo brings it back
-7. **Download source (.tex)**, named after the document's `\title`
-8. Layout choices saved with the editor in your Standard Notes account;
-   on phones the bars start collapsed
-9. Opening a note never rewrites it: nothing is saved until you edit
-10. Works with the Standard Notes web, desktop and mobile apps; follows
+4. A floating bar, Milkdown-style: the menus and the insert tools in one
+   centered pill that folds away from the button at its right end and
+   comes back from a small pill in the corner
+5. Insert tools for structure, text styles, math and blocks; inserting a
+   command that needs a package adds the missing `\usepackage` to the
+   preamble and says so
+6. **Click a block in the preview** and the caret moves to it in the
+   source
+7. **Formula editing**: click a formula in the preview and edit it in a
+   MathLive field; saving writes it back in its original shape
+8. An outline panel of the document's headings, to jump around long
+   documents
+9. Find and replace in the source (`Ctrl/Cmd+F`)
+10. **Edit > Format source**: the whole note formatted by prettier
+    (unified-latex), applied through the editor so undo brings it back
+11. File templates: article, Beamer presentation, exercise list
+12. **Download source (.tex)**, named after the document's `\title`
+13. Layout choices saved with the editor in your Standard Notes account;
+    on phones the bars start collapsed
+14. Opening a note never rewrites it: nothing is saved until you edit
+15. Works with the Standard Notes web, desktop and mobile apps; follows
     the theme selected in the app
-11. If the editor ever fails to render, the raw note text stays
+16. If the editor ever fails to render, the raw note text stays
     available and editable in a plain text area, and edits are still saved
 
 ## What it deliberately does not (yet)
@@ -143,12 +161,12 @@ Pages. Releases are immutable.
 
 ## Roadmap
 
-- Phase 2: a visual layer in the preview (click to jump to source,
-  MathLive formula editing), an outline panel, word count, templates and
-  a preamble assistant, and "add the missing `\usepackage`" on inserts
 - Keep up with Standard Notes and the dependencies: Dependabot updates
-  reviewed weekly
-- Test on the real Standard Notes apps, including mobile
+  reviewed weekly, a release when something users see changes
+- Test on the real Standard Notes apps, including mobile and long notes
+- A word count in the status line
+- The community plugin repository (`standardnotes/plugins`) once it
+  responds to the pending proposals there
 
 What it will not do:
 
