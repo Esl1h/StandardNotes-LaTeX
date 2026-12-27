@@ -75,6 +75,38 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     []
   );
 
+
+  const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
+  const [notice, setNoticeState] = useState<string | undefined>();
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setNotice = (text: string) => {
+    setNoticeState(text);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNoticeState(undefined), 4000);
+  };
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+  const openMathEditor = (math: MathEdit) => {
+    if (locked) return;
+    setMathEdit(math);
+  };
+  const saveMathEdit = (latex: string) => {
+    const edit = mathEdit;
+    setMathEdit(null);
+    if (!edit) return;
+    applyEdits([
+      {
+        from: edit.from,
+        to: edit.to,
+        insert: formatMathReplacement(edit.kind, edit.env, latex),
+      },
+    ]);
+  };
+
   const applyTool = useCallback(
     (tool: ToolDef) => {
       const view = viewRef.current;
@@ -313,31 +345,6 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     jumpTo(offset);
   };
 
-  const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
-  const [notice, setNoticeState] = useState<string | undefined>();
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setNotice = (text: string) => {
-    setNoticeState(text);
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNoticeState(undefined), 4000);
-  };
-  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
-  const openMathEditor = (math: MathEdit) => {
-    if (locked) return;
-    setMathEdit(math);
-  };
-  const saveMathEdit = (latex: string) => {
-    const edit = mathEdit;
-    setMathEdit(null);
-    if (!edit) return;
-    applyEdits([
-      {
-        from: edit.from,
-        to: edit.to,
-        insert: formatMathReplacement(edit.kind, edit.env, latex),
-      },
-    ]);
-  };
 
   const source = (
     <SourcePane
