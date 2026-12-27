@@ -150,8 +150,8 @@ const SOURCE_ONLY = /\b(?:label|tag|nonumber)\b/;
  * KaTeX and their source ranges on the elements for the formula editor.
  * Cached by the block's source text.
  */
-export function renderBlockHtml(src: string, block: PreviewBlock): string {
-  const slice = src.slice(block.from, block.to);
+export function renderBlockHtml(src: string, range: { from: number; to: number }): string {
+  const slice = src.slice(range.from, range.to);
   const cached = BLOCK_CACHE.get(slice);
   if (cached !== undefined) {
     return cached;
@@ -164,14 +164,16 @@ export function renderBlockHtml(src: string, block: PreviewBlock): string {
     const maths = local.flatMap((part) => part.maths);
     if (maths.length === formulas.length) {
       formulas.forEach((math, index) => {
-        const range = maths[index];
-        if (SOURCE_ONLY.test(slice.slice(range.from, range.to))) {
+        const spot = maths[index];
+        if (SOURCE_ONLY.test(slice.slice(spot.from, spot.to))) {
           return;
         }
-        math.dataset.from = String(block.from + range.from);
-        math.dataset.to = String(block.from + range.to);
-        math.dataset.kind = range.kind;
-        if (range.env) math.dataset.env = range.env;
+        // The maths ranges are relative to the slice; the block's own
+        // offset puts them back in note coordinates.
+        math.dataset.from = String(range.from + spot.from);
+        math.dataset.to = String(range.from + spot.to);
+        math.dataset.kind = spot.kind;
+        if (spot.env) math.dataset.env = spot.env;
       });
     }
     for (const math of formulas) {

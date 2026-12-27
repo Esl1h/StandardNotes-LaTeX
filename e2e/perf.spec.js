@@ -48,9 +48,10 @@ test('the preview pause stays inside the budget on a 200k note', async ({ page }
   samples.sort((a, b) => a - b);
   const median = samples[1];
   console.log(`PERF: pause-to-preview median ${median} ms (samples ${samples.join(', ')})`);
-  // Measured at 3.6 to 3.9 s before the incremental renderer and 2.2 to
-  // 2.5 s after (which includes the 800 ms large-note debounce); the
-  // remaining cost is the parse of the whole note. The budget only
-  // catches catastrophic regressions on slower runners.
+  // Measured at 3.6 to 3.9 s before the incremental renderer, 2.2 to
+  // 2.5 s with the block cache, 1.5 to 1.7 s with lazy visible blocks
+  // (includes the 800 ms large-note debounce); the remaining cost is the
+  // parse of the whole note. The budget only catches catastrophic
+  // regressions on slower runners.
   expect(median).toBeLessThan(12_000);
 });

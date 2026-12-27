@@ -8,21 +8,48 @@ interface RenderedBlock {
   /** Source offset just past the block. */
   to: number;
   el: HTMLElement;
+  /** False while the block is an empty placeholder, drawn when near the viewport. */
+  rendered: boolean;
 }
 
 /**
- * Draws the preview into a container, one div per block. Instead of
- * replacing the whole preview on every pause, an edit inside a paragraph
- * updates only that block's div and shifts the offsets of the ones after
- * it: on a 200k note the pause cost drops from ~3.6 s to the parse alone
- * (~1 s). Structural edits (a blank line added or removed, a note switch)
- * fall back to a full render, where unchanged blocks come from the cache.
+ * Draws the preview into a container, one div per block. Three speeds:
+ *
+ * - An edit inside a paragraph updates only that block's div and shifts
+ *   the offsets of the ones after it (the parse of the whole note is the
+ *   floor: about 1 s on 200k characters).
+ * - Blocks away from the viewport are empty placeholders, drawn by an
+ *   IntersectionObserver when they come close, so opening a long note
+ *   typesets only what is on screen.
+ * - Structural edits (a blank line added or removed, a note switch) fall
+ *   back to a full render, where unchanged blocks come from the cache.
  */
 export class PreviewRenderer {
   private blocks: RenderedBlock[] = [];
-  private lastSrc: string | undefined;
+  private elementMap = new Map<HTMLElement, RenderedBlock>();
+  private currentSrc = '';
+  private previousSrc: string | undefined;
+  private observer: IntersectionObserver | undefined;
 
-  constructor(private readonly container: HTMLElement) {}
+  constructor(private readonly container: HTMLElement) {
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const block = this.elementMap.get(entry.target as HTMLElement);
+            if (block && !block.rendered) this.renderNow(block);
+          }
+        },
+        {
+          // The scroll pane is the root; blocks within a screen of the
+          // viewport are drawn before they scroll into it.
+          root: container.closest('.preview-scroll'),
+          rootMargin: '1200px 0px',
+        }
+      );
+    }
+  }
 
   /** The rendered blocks, for tests. */
   get count(): number {
@@ -30,16 +57,27 @@ export class PreviewRenderer {
   }
 
   render(src: string): void {
-    const last = this.lastSrc;
-    if (last !== undefined) {
-      const range = changedRange(last, src);
-      if (this.tryIncremental(last, src, range)) {
-        this.lastSrc = src;
+    if (this.previousSrc === src) {
+      return;
+    }
+    this.currentSrc = src;
+    const previous = this.previousSrc;
+    if (previous !== undefined && previous !== '') {
+      const range = changedRange(previous, src);
+      if (this.tryIncremental(previous, src, range)) {
+        this.previousSrc = src;
         return;
       }
     }
     this.renderFull(src);
-    this.lastSrc = src;
+    this.previousSrc = src;
+  }
+
+  private renderNow(block: RenderedBlock): void {
+    block.rendered = true;
+    block.el.dataset.rendered = '1';
+    block.el.innerHTML = renderBlockHtml(this.currentSrc, block);
+    this.observer?.unobserve(block.el);
   }
 
   private blockContaining(at: number): RenderedBlock | undefined {
@@ -71,11 +109,13 @@ export class PreviewRenderer {
     if (local.length !== 1) {
       return false;
     }
-    block.el.innerHTML = renderBlockHtml(src, {
-      ...local[0],
+    this.renderNow({
       from: block.from,
       to: block.from + local[0].to,
+      el: block.el,
+      rendered: block.rendered,
     });
+    block.rendered = true;
     // Blocks after the edit shift by the size of the change.
     for (const later of this.blocks) {
       if (later.from > block.from) {
@@ -89,19 +129,26 @@ export class PreviewRenderer {
   }
 
   private renderFull(src: string): void {
-    this.container.innerHTML = previewBlocks(parse(src), src.length)
-      .map(
-        (block) =>
-          `<div class="latex-block" data-offset="${block.from}">${renderBlockHtml(src, block)}</div>`
-      )
-      .join('');
-    this.blocks = Array.from(this.container.querySelectorAll<HTMLElement>('.latex-block')).map(
-      (el) => ({ from: Number(el.getAttribute('data-offset')), to: 0, el })
-    );
-    // The ranges matter for the next incremental edit: each block ends
-    // where the next one starts.
-    for (let i = 0; i < this.blocks.length; i++) {
-      this.blocks[i].to = i + 1 < this.blocks.length ? this.blocks[i + 1].from : src.length;
+    for (const block of this.blocks) this.observer?.unobserve(block.el);
+    this.elementMap.clear();
+    this.container.innerHTML = '';
+    this.blocks = [];
+
+    for (const block of previewBlocks(parse(src), src.length)) {
+      const el = document.createElement('div');
+      el.className = 'latex-block';
+      el.setAttribute('data-offset', String(block.from));
+      el.dataset.rendered = '0';
+      this.container.append(el);
+      const rendered: RenderedBlock = { from: block.from, to: block.to, el, rendered: false };
+      this.blocks.push(rendered);
+      this.elementMap.set(el, rendered);
+      if (this.observer) {
+        this.observer.observe(el);
+      } else {
+        // No observer (tests): everything renders right away.
+        this.renderNow(rendered);
+      }
     }
   }
 }
