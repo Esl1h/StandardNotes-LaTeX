@@ -106,7 +106,22 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
   for (const block of real) {
     block.maths = mathRanges(block.nodes);
   }
-  return real;
+  // A run of bare commands (the preamble) has no separators the renderer
+  // could show, so each statement becomes its own block and its own line.
+  // A parbreak at the run's end is a spacer too, not a text paragraph.
+  const COMMAND_ONLY = new Set(['macro', 'whitespace', 'comment', 'parbreak']);
+  return real.flatMap((block) => {
+    if (block.nodes.length < 2 || !block.nodes.every((node) => COMMAND_ONLY.has(node.type))) {
+      return [block];
+    }
+    return block.nodes
+      .filter((node) => node.type === 'macro' && node.position)
+      .map((node) => ({
+        from: node.position!.start.offset,
+        nodes: [node],
+        maths: mathRanges([node]),
+      }));
+  });
 }
 
 /**

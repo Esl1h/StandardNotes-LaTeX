@@ -142,6 +142,62 @@ body {
   padding: 6px;
 }
 
+// The Milkdown-style floating bar: one centered pill over the note,
+// holding the menus, the tool groups and the fold button at its end.
+.top-bar {
+  align-items: center;
+  background-color: var(--sn-stylekit-contrast-background-color);
+  border: 1px solid var(--sn-stylekit-border-color);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px auto 0;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  width: fit-content;
+
+  .menu-bar,
+  .toolbar {
+    background-color: transparent;
+    border: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .toolbar-group {
+    border: none;
+  }
+}
+
+.fold-button {
+  @extend %ghost-button;
+  border-radius: 6px;
+  flex: none;
+  padding: 4px;
+}
+
+// When the bar is folded, a small pill in the corner brings it back,
+// like the Milkdown editor's.
+.unfold-button {
+  @extend %ghost-button;
+  background-color: var(--sn-stylekit-contrast-background-color);
+  border: 1px solid var(--sn-stylekit-border-color);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  height: 22px;
+  left: 10px;
+  position: fixed;
+  top: 10px;
+  width: 30px;
+  z-index: 30;
+}
+
 .menu-bar {
   @extend %bar;
   min-height: 36px;
@@ -235,18 +291,6 @@ body {
   display: flex;
   gap: 2px;
   padding: 2px 6px;
-}
-
-.toolbar-show {
-  @extend %ghost-button;
-  align-self: flex-start;
-  background-color: var(--sn-stylekit-contrast-background-color);
-  border: 1px solid var(--sn-stylekit-border-color);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  height: 22px;
-  margin: 4px 8px;
-  width: 36px;
 }
 
 .locked-notice {
@@ -429,6 +473,11 @@ $pane-divider: 1px solid color-mix(in srgb, var(--sn-stylekit-neutral-color) 50%
     flex: 1 1 auto;
     max-height: 30%;
     width: auto;
+  }
+
+  .top-bar {
+    flex-wrap: wrap;
+    width: calc(100% - 12px);
   }
 
   .workspace-body {

@@ -16,7 +16,7 @@ import { formatMathReplacement } from '../latex/mathFormat';
 import { missingPackages, preambleInsertOffset } from '../latex/packages';
 import { formatLatex } from '../latex/format';
 import { TEMPLATES } from '../latex/templates';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
 import Toolbar from './Toolbar';
 import SourcePane from './SourcePane';
@@ -432,25 +432,27 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
           {notice}
         </p>
       )}
-      {prefs.menuBar ? (
-        <MenuBar
-          menus={menus}
-          trailing={
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Hide the bars"
-              title="Hide the bars"
-              onClick={() => runShortcut({ type: 'toggleBars' })}
-            >
-              <ChevronUp size={16} />
-            </button>
-          }
-        />
-      ) : (
+      {(prefs.menuBar || prefs.toolbar) && (
+        // The Milkdown-style floating bar: menus and tool groups in one
+        // pill, centered, folding away from the button at its right end.
+        <div className="top-bar">
+          {prefs.menuBar && <MenuBar menus={menus} />}
+          {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
+          <button
+            type="button"
+            className="fold-button"
+            aria-label="Hide the bars"
+            title="Hide the bars"
+            onClick={() => runShortcut({ type: 'toggleBars' })}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {!prefs.menuBar && !prefs.toolbar && (
         <button
           type="button"
-          className="toolbar-show"
+          className="unfold-button"
           aria-label="Show the bars"
           title="Show the bars"
           onClick={() => {
@@ -458,10 +460,9 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
             setPref('toolbar', true);
           }}
         >
-          <ChevronDown size={14} aria-hidden="true" />
+          <ChevronLeft size={14} aria-hidden="true" />
         </button>
       )}
-      {prefs.toolbar && <Toolbar tools={TOOLS} editable={editable} onTool={applyTool} />}
       <div className="workspace-body">
         {prefs.outline && <Outline src={rawText} onJump={jumpFromPreview} />}
         {panes}
