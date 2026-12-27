@@ -56,6 +56,23 @@ test('clicking the preview moves the caret in the source', async ({ page }) => {
   expect(caret.offset).toBe(0);
 });
 
+test('Edit > Format source rewrites the note and undo brings it back', async ({ page }) => {
+  const plugin = await openHost(page, { text: 'A   $x$    B' });
+  await expect(plugin.locator('.preview-content')).toBeVisible();
+
+  await plugin.getByRole('menuitem', { name: 'Edit' }).click();
+  await plugin.getByRole('menuitem', { name: 'Format source' }).click();
+  await expect
+    .poll(async () => (await hostLogs(page, 'save-items')).map((entry) => entry.text).pop())
+    .toBe('A $x$ B');
+
+  await plugin.locator('.cm-content').click();
+  await page.keyboard.press('Control+z');
+  await expect
+    .poll(async () => (await hostLogs(page, 'save-items')).map((entry) => entry.text).pop())
+    .toBe('A   $x$    B');
+});
+
 test('bars collapse and come back', async ({ page }) => {
   const plugin = await openHost(page, { text: 'x' });
 

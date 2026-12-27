@@ -14,6 +14,7 @@ import { latexTitle } from '../core/preview';
 import { TOOLS, type ToolDef } from '../latex/tools';
 import { formatMathReplacement } from '../latex/mathFormat';
 import { missingPackages, preambleInsertOffset } from '../latex/packages';
+import { formatLatex } from '../latex/format';
 import { TEMPLATES } from '../latex/templates';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import MenuBar, { type MenuDef, type MenuItem } from './MenuBar';
@@ -145,6 +146,22 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     [applyEdits, rawText]
   );
 
+  const formatSource = useCallback(async () => {
+    if (!editable || empty) return;
+    try {
+      const formatted = await formatLatex(rawText);
+      if (formatted === rawText) return;
+      if (viewRef.current) {
+        applyEdits([{ from: 0, to: rawText.length, insert: formatted }]);
+      } else {
+        // No source pane mounted: a whole-note replace, without undo.
+        onTextChange(formatted);
+      }
+    } catch (error) {
+      setNotice(`Formatting failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }, [editable, empty, rawText, applyEdits, onTextChange]);
+
   const download = useCallback(
     () => downloadFile(rawText, fileNameFor(latexTitle(rawText), 'tex')),
     [rawText]
@@ -219,6 +236,12 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
           shortcut: `${ctrl}Shift+Z`,
           disabled: !editable,
           onSelect: () => viewRef.current && redo(viewRef.current),
+        },
+        'separator',
+        {
+          label: 'Format source',
+          disabled: !editable || empty,
+          onSelect: () => void formatSource(),
         },
       ],
     },
