@@ -16,6 +16,8 @@ export interface Preview {
 export interface PreviewBlock {
   /** Offset of the block's first command or text, for click-to-jump. */
   from: number;
+  /** Offset just past the block, for slicing it out of the source. */
+  to: number;
   nodes: Ast.Node[];
   /** The formulas in the block, in source order, for the formula editor. */
   maths: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }>;
@@ -64,9 +66,11 @@ function mathRanges(
 /**
  * The nodes to render, one block per paragraph break. The document
  * environment expands, so its body becomes the paragraphs; everything
- * outside it is a block of its own.
+ * outside it is a block of its own. A block's end is the next block's
+ * start: unified-latex reports wrong end offsets for macro nodes (they
+ * stop before the last braced argument), so node ends are never trusted.
  */
-export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
+export function previewBlocks(tree: Ast.Root, totalLength: number): PreviewBlock[] {
   const flat: Ast.Node[] = [];
   for (const node of tree.content ?? []) {
     if (node.type === 'environment' && (node as Ast.Environment).env === 'document') {
@@ -90,6 +94,7 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
     } else {
       current = {
         from: node.position.start.offset,
+        to: node.position.end.offset,
         nodes: [node],
         maths: [],
       };
@@ -101,6 +106,10 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
   }
   if (current) {
     blocks.push(current);
+  }
+  // Ends: the next block's start, or the end of the text.
+  for (let i = 0; i < blocks.length; i++) {
+    blocks[i].to = i + 1 < blocks.length ? blocks[i + 1].from : totalLength;
   }
   const real = blocks.filter((block) => block.nodes.some((node) => !SPACERS.includes(node.type)));
   for (const block of real) {
@@ -116,65 +125,55 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
     }
     return block.nodes
       .filter((node) => node.type === 'macro' && node.position)
-      .map((node) => ({
+      .map((node, index, macros) => ({
         from: node.position!.start.offset,
+        to: index + 1 < macros.length ? macros[index + 1].position!.start.offset : block.to,
         nodes: [node],
         maths: mathRanges([node]),
       }));
   });
 }
 
+// The rendered HTML of a block, keyed by its exact source text: rendering
+// is a pure function of the slice, so a block the edit did not touch is
+// reused instead of parsed, converted and typeset again. Capped, since a
+// note switch makes every key stale.
+const BLOCK_CACHE = new Map<string, string>();
+const BLOCK_CACHE_MAX = 2000;
+
+/** Formulas that survive no rewrite keep no range: a label or tag belongs
+ * to the source alone. */
+const SOURCE_ONLY = /\b(?:label|tag|nonumber)\b/;
+
 /**
- * Renders LaTeX as HTML: the source is parsed by unified-latex, each
- * paragraph becomes a block that knows its source offset (for
- * click-to-jump), `$...$` and `$$...$$` become KaTeX, and the result is
- * sanitized. Commands with no renderer (figures, tikz, unknown packages)
- * show their argument text; the note always keeps the LaTeX source.
+ * The sanitized inner HTML of one block, with its formulas typeset by
+ * KaTeX and their source ranges on the elements for the formula editor.
+ * Cached by the block's source text.
  */
-export function buildPreview(src: string): Preview {
-  let html: string;
-  let blocks: PreviewBlock[];
-  try {
-    const tree = parse(src);
-    blocks = previewBlocks(tree);
-    html = blocks
-      .map((block) => {
-        const rendered = convertToHtml({ type: 'root', content: block.nodes });
-        return rendered
-          ? `<div class="latex-block" data-offset="${block.from}">${rendered}</div>`
-          : '';
-      })
-      .join('');
-  } catch (error) {
-    return { html: '', error: error instanceof Error ? error.message : String(error) };
+export function renderBlockHtml(src: string, block: PreviewBlock): string {
+  const slice = src.slice(block.from, block.to);
+  const cached = BLOCK_CACHE.get(slice);
+  if (cached !== undefined) {
+    return cached;
   }
-
-  // The rendered page lives in an isolated template document, so the math
-  // replacement below cannot touch the editor.
+  const local = previewBlocks(parse(slice), slice.length);
+  let html = local.map((part) => convertToHtml({ type: 'root', content: part.nodes })).join('');
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const domBlocks = Array.from(doc.querySelectorAll('.latex-block'));
-  const mathsByBlock = new Map(blocks.map((block) => [block.from, block.maths]));
-  for (const block of domBlocks) {
-    // Each formula keeps its source range on the element, so the formula
-    // editor hands the edit back to the right spot. The pairing runs over
-    // ALL formulas in source order, including ones that stay source-only
-    // (a label or tag survives no rewrite), so the indexes never shift.
-    const maths = mathsByBlock.get(Number(block.getAttribute('data-offset'))) ?? [];
-    const formulas = Array.from(block.querySelectorAll<HTMLElement>('.inline-math, .display-math'));
-    if (formulas.length !== maths.length) {
-      continue;
+  const formulas = Array.from(doc.querySelectorAll<HTMLElement>('.inline-math, .display-math'));
+  if (formulas.length) {
+    const maths = local.flatMap((part) => part.maths);
+    if (maths.length === formulas.length) {
+      formulas.forEach((math, index) => {
+        const range = maths[index];
+        if (SOURCE_ONLY.test(slice.slice(range.from, range.to))) {
+          return;
+        }
+        math.dataset.from = String(block.from + range.from);
+        math.dataset.to = String(block.from + range.to);
+        math.dataset.kind = range.kind;
+        if (range.env) math.dataset.env = range.env;
+      });
     }
-    formulas.forEach((math, index) => {
-      const range = maths[index];
-      if (/\b(?:label|tag|nonumber)\b/.test(src.slice(range.from, range.to))) {
-        return;
-      }
-      math.dataset.from = String(range.from);
-      math.dataset.to = String(range.to);
-      math.dataset.kind = range.kind;
-      if (range.env) math.dataset.env = range.env;
-    });
-
     for (const math of formulas) {
       const display = math.classList.contains('display-math');
       const wrap = doc.createElement(display ? 'div' : 'span');
@@ -194,10 +193,32 @@ export function buildPreview(src: string): Preview {
       math.replaceWith(wrap);
     }
   }
+  html = DOMPurify.sanitize(doc.body.innerHTML, {
+    USE_PROFILES: { html: true, svg: true, mathMl: true },
+  });
+  if (BLOCK_CACHE.size >= BLOCK_CACHE_MAX) {
+    BLOCK_CACHE.clear();
+  }
+  BLOCK_CACHE.set(slice, html);
+  return html;
+}
 
-  return {
-    html: DOMPurify.sanitize(doc.body.innerHTML, {
-      USE_PROFILES: { html: true, svg: true, mathMl: true },
-    }),
-  };
+/**
+ * Renders the whole document as blocks: each block is a div tagged with
+ * its source offset, for click-to-jump. The fallback path of the
+ * incremental renderer (src/components/PreviewPane.tsx).
+ */
+export function buildPreview(src: string): Preview {
+  try {
+    return {
+      html: previewBlocks(parse(src), src.length)
+        .map(
+          (block) =>
+            `<div class="latex-block" data-offset="${block.from}">${renderBlockHtml(src, block)}</div>`
+        )
+        .join(''),
+    };
+  } catch (error) {
+    return { html: '', error: error instanceof Error ? error.message : String(error) };
+  }
 }
