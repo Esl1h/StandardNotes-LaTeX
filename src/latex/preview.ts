@@ -16,7 +16,6 @@ export interface Preview {
 export interface PreviewBlock {
   /** Offset of the block's first command or text, for click-to-jump. */
   from: number;
-  to: number;
   nodes: Ast.Node[];
   /** The formulas in the block, in source order, for the formula editor. */
   maths: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }>;
@@ -87,12 +86,10 @@ export function previewBlocks(tree: Ast.Root): PreviewBlock[] {
       continue;
     }
     if (current) {
-      current.to = node.position.end.offset;
       current.nodes.push(node);
     } else {
       current = {
         from: node.position.start.offset,
-        to: node.position.end.offset,
         nodes: [node],
         maths: [],
       };
@@ -129,7 +126,7 @@ export function buildPreview(src: string): Preview {
       .map((block) => {
         const rendered = convertToHtml({ type: 'root', content: block.nodes });
         return rendered
-          ? `<div class="latex-block" data-offset="${block.from}" data-to="${block.to}">${rendered}</div>`
+          ? `<div class="latex-block" data-offset="${block.from}">${rendered}</div>`
           : '';
       })
       .join('');

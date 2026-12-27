@@ -145,11 +145,6 @@ body {
 .menu-bar {
   @extend %bar;
   min-height: 36px;
-
-  &.collapsed {
-    border-bottom-color: transparent;
-    min-height: 32px;
-  }
 }
 
 .menu-bar-menus {
