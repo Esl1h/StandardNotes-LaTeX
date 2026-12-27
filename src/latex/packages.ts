@@ -20,7 +20,8 @@ export function packagesInPreamble(src: string): Set<string> {
 
 /** The packages an insert needs and the preamble does not have. */
 export function missingPackages(command: string | undefined, src: string): string[] {
-  const needed = command ? (COMMAND_PACKAGES[command] ?? []) : [];  const present = packagesInPreamble(src);
+  const needed = command ? (COMMAND_PACKAGES[command] ?? []) : [];
+  const present = packagesInPreamble(src);
   return needed.filter((name) => !present.has(name));
 }
 

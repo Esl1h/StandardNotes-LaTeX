@@ -75,7 +75,6 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     []
   );
 
-
   const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
   const [notice, setNoticeState] = useState<string | undefined>();
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -344,7 +343,6 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     }
     jumpTo(offset);
   };
-
 
   const source = (
     <SourcePane
