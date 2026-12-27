@@ -31,13 +31,14 @@ safety rails (echo guard, sandboxed iframe tests, CSP) already in place.
 4. A formatting bar that inserts structure (sections, lists, tables,
    math) at the cursor or around the selection
 5. Find and replace in the source (`Ctrl/Cmd+F`)
-6. **Download source (.tex)**, named after the document's `\title`
-7. Layout choices saved with the editor in your Standard Notes account;
+6. **Edit > Format source**: the whole note formatted by prettier (unified-latex), applied through the editor so undo brings it back
+7. **Download source (.tex)**, named after the document's `\title`
+8. Layout choices saved with the editor in your Standard Notes account;
    on phones the bars start collapsed
-8. Opening a note never rewrites it: nothing is saved until you edit
-9. Works with the Standard Notes web, desktop and mobile apps; follows
-   the theme selected in the app
-10. If the editor ever fails to render, the raw note text stays
+9. Opening a note never rewrites it: nothing is saved until you edit
+10. Works with the Standard Notes web, desktop and mobile apps; follows
+    the theme selected in the app
+11. If the editor ever fails to render, the raw note text stays
     available and editable in a plain text area, and edits are still saved
 
 ## What it deliberately does not (yet)
