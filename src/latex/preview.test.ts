@@ -95,3 +95,23 @@ test('the preview stays bounded on a long document', () => {
     { numRuns: 25 }
   );
 });
+
+test("a labeled formula does not steal the next formula's range", () => {
+  const src = '\\begin{equation}a \\label{e}\\end{equation} and $b$.';
+  const out = render(src);
+  const maths = Array.from(out.querySelectorAll('.math'));
+  expect(maths.length).toBe(2);
+  // The equation carries a label: source-only, no range on the element.
+  expect(maths[0].getAttribute('data-from')).toBeNull();
+  // The inline formula keeps its own range, not the equation's.
+  expect(maths[1].getAttribute('data-from')).toBe(String(src.indexOf('$')));
+});
+
+test('two plain formulas keep their own ranges, in order', () => {
+  const src = 'a $x$ b $y$ c';
+  const out = render(src);
+  const maths = Array.from(out.querySelectorAll('.math'));
+  expect(maths.map((m) => m.getAttribute('data-latex'))).toEqual(['x', 'y']);
+  expect(maths[0].getAttribute('data-from')).toBe(String(src.indexOf('$x$')));
+  expect(maths[1].getAttribute('data-from')).toBe(String(src.indexOf('$y$')));
+});
