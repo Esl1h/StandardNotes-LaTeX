@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-27
+
+### Fixed
+
+- Save an edit into the note on screen
+- Do not resend a note after switching
+
 ## [0.4.1] - 2026-12-27
 
 ### Fixed
