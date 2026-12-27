@@ -39,6 +39,24 @@ test('the Align insert adds amsmath to the preamble and says so', () => {
   expect(screen.getByRole('status')).toHaveTextContent(/usepackage\{amsmath\}/);
 });
 
+test('Edit > Format source rewrites the note and saves it', async () => {
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'\\section{A}   texto    $x^2$   depois.\n'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Format source' }));
+
+  await waitFor(() => expect(texts.at(-1)).toContain('texto $x^{2}$ depois.'));
+});
+
 test('the toolbar inserts LaTeX and reaches onTextChange', () => {
   const texts: string[] = [];
   render(
