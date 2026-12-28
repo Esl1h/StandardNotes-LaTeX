@@ -36,3 +36,7 @@ test('a commented-out verbatim does not swallow the headings', () => {
 test('an empty document has no headings', () => {
   expect(parseHeadings('')).toEqual([]);
 });
+
+test('an escaped percent sign is not a comment', () => {
+  expect(parseHeadings('\\section{50\\% off} % note').map((h) => h.title)).toEqual(['50% off']);
+});
