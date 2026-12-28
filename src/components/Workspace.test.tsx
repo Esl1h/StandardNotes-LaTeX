@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
 import Workspace from './Workspace';
 import { setPreferenceStore } from '../core/preferences';
 
@@ -174,6 +175,26 @@ test('the view menu switches to the preview alone', () => {
 
   expect(screen.queryByLabelText('LaTeX source')).not.toBeInTheDocument();
   expect(document.querySelector('.preview-content')).not.toBeNull();
+});
+
+test('the caret lands inside the snippet when a package is added above it', () => {
+  const texts: string[] = [];
+  render(
+    <Workspace
+      rawText={'\\documentclass{article}\n'}
+      epoch={0}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+  const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+
+  fireEvent.click(screen.getByRole('button', { name: /Aligned equations/ }));
+
+  const before = view.state.sliceDoc(0, view.state.selection.main.head);
+  expect(before).toContain('\\usepackage{amsmath}\n\\begin{align}\n');
 });
 
 test.each(['split', 'preview'])(

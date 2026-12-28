@@ -66,9 +66,14 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       const view = viewRef.current;
       if (!view) return;
       const last = edits[edits.length - 1];
+      // The cursor is given in the old text; what goes in above it moves it.
+      const shift = edits
+        .slice(0, -1)
+        .filter((edit) => edit.from <= last.from)
+        .reduce((sum, edit) => sum + edit.insert.length - (edit.to - edit.from), 0);
       view.dispatch({
         changes: edits.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
-        selection: { anchor: last.cursor ?? last.from + last.insert.length },
+        selection: { anchor: shift + (last.cursor ?? last.from + last.insert.length) },
         scrollIntoView: true,
       });
       view.focus();
@@ -102,11 +107,6 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
   const saveMathEdit = (latex: string) => {
     const edit = mathEdit;
     if (!edit) return;
-    const insert = formatMathReplacement(edit.kind, edit.env, latex);
-    if (viewRef.current) {
-      applyEdits([{ from: edit.from, to: edit.to, insert }]);
-    } else {
-      // Preview-only: no source pane mounted, so the note changes whole.
     if (mathState?.src !== rawText) {
       setNotice('The note changed meanwhile: copy the formula, close this and open it again.');
       return;
