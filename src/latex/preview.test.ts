@@ -134,3 +134,25 @@ test('two plain formulas keep their own ranges, in order', () => {
   expect(maths[0].getAttribute('data-from')).toBe(String(src.indexOf('$x$')));
   expect(maths[1].getAttribute('data-from')).toBe(String(src.indexOf('$y$')));
 });
+
+test('an environment reports its name', () => {
+  const math = render('\\begin{equation}a = b\\end{equation}').querySelector('.math')!;
+  expect(math.getAttribute('data-kind')).toBe('env');
+  expect(math.getAttribute('data-env')).toBe('equation');
+});
+
+test('display math is editable and does not lock the formulas around it', () => {
+  const src = 'a $q$ b \\[ z \\] c $$ w $$ d \\[ \\begin{aligned}a &= b\\end{aligned} \\]';
+  const maths = Array.from(render(src).querySelectorAll('.math'));
+  expect(maths.map((m) => m.getAttribute('data-kind'))).toEqual([
+    'inline',
+    'display',
+    'display',
+    'display',
+  ]);
+  expect(
+    maths.map((m) =>
+      src.slice(Number(m.getAttribute('data-from')), Number(m.getAttribute('data-to')))
+    )
+  ).toEqual(['$q$', '\\[ z \\]', '$$ w $$', '\\[ \\begin{aligned}a &= b\\end{aligned} \\]']);
+});

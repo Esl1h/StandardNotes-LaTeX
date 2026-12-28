@@ -12,6 +12,14 @@ export interface Preview {
   error?: string;
 }
 
+/** A formula in the source; `env` names its environment, for kind 'env'. */
+interface MathRange {
+  from: number;
+  to: number;
+  kind: 'inline' | 'display' | 'env';
+  env?: string;
+}
+
 /** A run of source between paragraph breaks, with its source range. */
 export interface PreviewBlock {
   /** Offset of the block's first command or text, for click-to-jump. */
@@ -20,31 +28,30 @@ export interface PreviewBlock {
   to: number;
   nodes: Ast.Node[];
   /** The formulas in the block, in source order, for the formula editor. */
-  maths: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }>;
+  maths: MathRange[];
 }
 
 /** Nodes that never render on their own; a parbreak closes a block. */
 const SPACERS = ['whitespace', 'parbreak', 'comment'];
 
 /** The formulas of a block, in source order, with their ranges. */
-function mathRanges(
-  nodes: Ast.Node[]
-): Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }> {
-  const ranges: Array<{ from: number; to: number; kind: 'inline' | 'env'; env?: string }> = [];
+function mathRanges(nodes: Ast.Node[]): MathRange[] {
+  const ranges: MathRange[] = [];
   const walk = (node: Ast.Node) => {
-    if (node.type === 'inlinemath' && node.position) {
-      ranges.push({
-        from: node.position.start.offset,
-        to: node.position.end.offset,
-        kind: 'inline',
-      });
-    } else if (node.type === 'mathenv' && node.position) {
-      ranges.push({
-        from: node.position.start.offset,
-        to: node.position.end.offset,
-        kind: 'env',
-        env: (node as { env?: string }).env,
-      });
+    if (node.type === 'inlinemath' || node.type === 'displaymath' || node.type === 'mathenv') {
+      if (node.position) {
+        const range = { from: node.position.start.offset, to: node.position.end.offset };
+        if (node.type === 'mathenv') {
+          // The parser gives the name as a string node, whatever its types say.
+          const env = (node as unknown as { env: string | Ast.String }).env;
+          const name = typeof env === 'string' ? env : env.content;
+          ranges.push({ ...range, kind: 'env', env: name });
+        } else {
+          ranges.push({ ...range, kind: node.type === 'inlinemath' ? 'inline' : 'display' });
+        }
+      }
+      // What is nested in a formula is drawn as part of it.
+      return;
     }
     for (const child of [
       ...(((node as Ast.Node & { content?: Ast.Node[] }).content ?? []) as Ast.Node[]),
@@ -190,7 +197,7 @@ const SOURCE_ONLY = /\b(?:label|tag|nonumber)\b/;
 
 /**
  * The sanitized inner HTML of one block, with its formulas typeset by
- * KaTeX and their source ranges on the elements for the formula editor.
+ * KaTeX and their ranges within the block for the formula editor.
  * Cached by the block's source text.
  */
 export function renderBlockHtml(src: string, range: { from: number; to: number }): string {
@@ -211,10 +218,10 @@ export function renderBlockHtml(src: string, range: { from: number; to: number }
         if (SOURCE_ONLY.test(slice.slice(spot.from, spot.to))) {
           return;
         }
-        // The maths ranges are relative to the slice; the block's own
-        // offset puts them back in note coordinates.
-        math.dataset.from = String(range.from + spot.from);
-        math.dataset.to = String(range.from + spot.to);
+        // Relative to the block, which moves as the text above it changes
+        // while this HTML is kept; the click adds the block's own offset.
+        math.dataset.from = String(spot.from);
+        math.dataset.to = String(spot.to);
         math.dataset.kind = spot.kind;
         if (spot.env) math.dataset.env = spot.env;
       });

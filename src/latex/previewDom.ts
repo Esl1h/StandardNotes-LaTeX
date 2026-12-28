@@ -51,6 +51,11 @@ export class PreviewRenderer {
     }
   }
 
+  /** The source the preview shows, and its offsets belong to. */
+  get shownSrc(): string | undefined {
+    return this.previousSrc;
+  }
+
   /** The rendered blocks, for tests. */
   get count(): number {
     return this.blocks.length;

@@ -76,7 +76,12 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     []
   );
 
-  const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
+  // Kept with the note and text it was read from: its offsets mean nothing
+  // in another note, which also closes the dialog.
+  const [mathState, setMathEdit] = useState<{ edit: MathEdit; epoch: number; src: string } | null>(
+    null
+  );
+  const mathEdit = mathState?.epoch === epoch ? mathState.edit : null;
   const [notice, setNoticeState] = useState<string | undefined>();
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setNotice = (text: string) => {
@@ -92,17 +97,21 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
   );
   const openMathEditor = (math: MathEdit) => {
     if (locked) return;
-    setMathEdit(math);
+    setMathEdit({ edit: math, epoch, src: rawText });
   };
   const saveMathEdit = (latex: string) => {
     const edit = mathEdit;
-    setMathEdit(null);
     if (!edit) return;
     const insert = formatMathReplacement(edit.kind, edit.env, latex);
     if (viewRef.current) {
       applyEdits([{ from: edit.from, to: edit.to, insert }]);
     } else {
       // Preview-only: no source pane mounted, so the note changes whole.
+    if (mathState?.src !== rawText) {
+      setNotice('The note changed meanwhile: copy the formula, close this and open it again.');
+      return;
+    }
+    setMathEdit(null);
       onTextChange(rawText.slice(0, edit.from) + insert + rawText.slice(edit.to));
     }
   };
