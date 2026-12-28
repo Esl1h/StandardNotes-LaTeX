@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
 import { redo, undo } from '@codemirror/commands';
 import { downloadFile, fileNameFor } from '../core/download';
@@ -66,9 +66,14 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       const view = viewRef.current;
       if (!view) return;
       const last = edits[edits.length - 1];
+      // The cursor is given in the old text; what goes in above it moves it.
+      const shift = edits
+        .slice(0, -1)
+        .filter((edit) => edit.from <= last.from)
+        .reduce((sum, edit) => sum + edit.insert.length - (edit.to - edit.from), 0);
       view.dispatch({
         changes: edits.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
-        selection: { anchor: last.cursor ?? last.from + last.insert.length },
+        selection: { anchor: shift + (last.cursor ?? last.from + last.insert.length) },
         scrollIntoView: true,
       });
       view.focus();
@@ -76,7 +81,12 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     []
   );
 
-  const [mathEdit, setMathEdit] = useState<MathEdit | null>(null);
+  // Kept with the note and text it was read from: its offsets mean nothing
+  // in another note, which also closes the dialog.
+  const [mathState, setMathEdit] = useState<{ edit: MathEdit; epoch: number; src: string } | null>(
+    null
+  );
+  const mathEdit = mathState?.epoch === epoch ? mathState.edit : null;
   const [notice, setNoticeState] = useState<string | undefined>();
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setNotice = (text: string) => {
@@ -92,12 +102,16 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
   );
   const openMathEditor = (math: MathEdit) => {
     if (locked) return;
-    setMathEdit(math);
+    setMathEdit({ edit: math, epoch, src: rawText });
   };
   const saveMathEdit = (latex: string) => {
     const edit = mathEdit;
-    setMathEdit(null);
     if (!edit) return;
+    if (mathState?.src !== rawText) {
+      setNotice('The note changed meanwhile: copy the formula, close this and open it again.');
+      return;
+    }
+    setMathEdit(null);
     const insert = formatMathReplacement(edit.kind, edit.env, latex);
     if (viewRef.current) {
       applyEdits([{ from: edit.from, to: edit.to, insert }]);
@@ -137,7 +151,9 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         edits.unshift({
           from: at,
           to: at,
-          insert: missing.map((name) => `\\usepackage{${name}}`).join('\n') + '\n',
+          insert:
+            (at > 0 && rawText[at - 1] !== '\n' ? '\n' : '') +
+            missing.map((name) => `\\usepackage{${name}}\n`).join(''),
         });
         setNotice(`Added \\usepackage{${missing.join(', ')}} to the preamble.`);
       }
@@ -146,10 +162,19 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     [applyEdits, rawText]
   );
 
+  const shown = useRef({ rawText, epoch });
+  useLayoutEffect(() => {
+    shown.current = { rawText, epoch };
+  }, [rawText, epoch]);
+
   const formatSource = useCallback(async () => {
     if (!editable || empty) return;
     try {
       const formatted = await formatLatex(rawText);
+      if (shown.current.epoch !== epoch || shown.current.rawText !== rawText) {
+        setNotice('The note changed while it was being formatted: nothing was replaced.');
+        return;
+      }
       if (formatted === rawText) return;
       if (viewRef.current) {
         applyEdits([{ from: 0, to: rawText.length, insert: formatted }]);
@@ -160,7 +185,7 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     } catch (error) {
       setNotice(`Formatting failed: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [editable, empty, rawText, applyEdits, onTextChange]);
+  }, [editable, empty, rawText, epoch, applyEdits, onTextChange]);
 
   const download = useCallback(
     () => downloadFile(rawText, fileNameFor(latexTitle(rawText), 'tex')),
@@ -310,24 +335,10 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     draggedSplit.current = null;
   };
   const onDividerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.key !== 'ArrowLeft' &&
-      event.key !== 'ArrowRight' &&
-      event.key !== 'ArrowUp' &&
-      event.key !== 'ArrowDown'
-    ) {
-      return;
-    }
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (step === undefined) return;
     event.preventDefault();
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    const step = horizontal
-      ? event.key === 'ArrowRight'
-        ? 0.05
-        : -0.05
-      : event.key === 'ArrowDown'
-        ? -0.05
-        : 0.05;
-    setPref('split', clampSplit(prefs.split + step));
+    setPref('split', clampSplit(prefs.split + step * 0.05));
   };
   const divider = (
     <div

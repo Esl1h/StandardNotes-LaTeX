@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { blankComments } from '../latex/comments';
 
 /** The heading commands the outline lists, deepest last. */
 const LEVELS = [
@@ -59,7 +60,7 @@ export function parseHeadings(src: string): Heading[] {
   let line = 1;
   let offset = 0;
   for (const raw of src.split('\n')) {
-    const withoutComment = !inVerbatim && raw.includes('%') ? raw.slice(0, raw.indexOf('%')) : raw;
+    const withoutComment = inVerbatim ? raw : blankComments(raw);
     // The verbatim state reads the line without its comment too: a
     // commented-out \begin{verbatim} must not swallow the headings.
     if (/^\s*\\begin\{(verbatim|lstlisting|minted)\}/.test(withoutComment)) {

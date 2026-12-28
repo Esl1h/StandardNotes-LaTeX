@@ -27,3 +27,8 @@ test('anonymous display environments become brackets', () => {
 test('the body is trimmed', () => {
   expect(formatMathReplacement('inline', undefined, '  x  ')).toBe('$x$');
 });
+
+test('an environment the editor hands back whole is not wrapped again', () => {
+  const equation = '\\begin{equation}x = 1\\end{equation}';
+  expect(formatMathReplacement('env', 'equation', equation)).toBe(equation);
+});

@@ -57,7 +57,7 @@ const isLocked = (note: StreamedNote): boolean =>
 export class NoteBridge {
   private note?: StreamedNote;
   private echoGuard = new EchoGuard();
-  // What the editor last saved; the text the user is looking at.
+  // The text the user is looking at: last saved here or streamed in.
   private lastSaved?: string;
   // The note whose text the editor shows. A metadata-only stream of the
   // next note can arrive before its text, so this.note alone cannot tell
@@ -89,6 +89,9 @@ export class NoteBridge {
         return;
       }
       this.delegate.setEditorRawText(text, note.uuid);
+      // The editor now shows this text, so a late echo of an older save
+      // must be compared against it, not against the save it replaced.
+      this.lastSaved = text;
       if (isNewNote) {
         this.delegate.clearUndoHistory();
       }

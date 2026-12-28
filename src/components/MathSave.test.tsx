@@ -43,3 +43,52 @@ test('saving a formula works from preview-only mode, where no source pane is mou
   // The dialog is gone, and the view came back to split for the next edit.
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+const openFormula = async (rawText: string) => {
+  window.localStorage.clear();
+  setPreferenceStore(memoryStore({ view: 'preview' }));
+  const texts: string[] = [];
+  const ui = (text: string, epoch: number) => (
+    <Workspace
+      rawText={text}
+      epoch={epoch}
+      locked={false}
+      mobile={false}
+      onTextChange={(t) => texts.push(t)}
+    />
+  );
+  const { rerender } = render(ui(rawText, 0));
+  await waitFor(() => expect(document.querySelector('.math[data-from]')).not.toBeNull());
+  fireEvent.click(document.querySelector('.math[data-from]')!);
+  await waitFor(() => expect(document.querySelector('math-field')).not.toBeNull());
+  return { texts, show: (text: string, epoch: number) => rerender(ui(text, epoch)) };
+};
+
+test('saving an equation keeps its environment', async () => {
+  const { texts } = await openFormula('Hi\n\n\\begin{equation}\n  a = b\n\\end{equation}\n');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(texts.at(-1)).toBe('Hi\n\n\\begin{equation}a = b\\end{equation}\n');
+});
+
+test('opening another note closes the formula editor', async () => {
+  const { texts, show } = await openFormula('A $x$.');
+
+  show('Another note.', 1);
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(texts).toEqual([]);
+});
+
+test('a formula is not saved over a note that changed under the dialog', async () => {
+  const { texts, show } = await openFormula('A $x$.');
+
+  show('Remote words, A $x$.', 0);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(texts).toEqual([]);
+  expect(screen.getByRole('status')).toHaveTextContent(/note changed/i);
+  // Still open, so the formula can be copied.
+  expect(screen.getByRole('dialog')).toBeVisible();
+});

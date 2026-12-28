@@ -172,6 +172,19 @@ test('still applies text that is not one of its own saves', () => {
   expect(d.texts).toEqual(['a', 'remote']);
 });
 
+test('a late echo does not undo a remote edit shown after that save', () => {
+  const { relay, push } = fakeRelay();
+  const d = delegate();
+  const bridge = new NoteBridge(d, preview, relay);
+  push(note('n1', 'a'));
+  bridge.onEditorValueChanged('ab');
+
+  push(note('n1', 'remote'));
+  push(note('n1', 'ab'));
+
+  expect(d.texts).toEqual(['a', 'remote']);
+});
+
 test('applies a note that merely equals a save of the previous note', () => {
   const { relay, push } = fakeRelay();
   const d = delegate();

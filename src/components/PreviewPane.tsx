@@ -8,7 +8,7 @@ export const PREVIEW_DEBOUNCE_LARGE_MS = 800;
 const LARGE_NOTE = 100_000;
 
 export interface MathEdit {
-  /** Source offset of the block holding the formula. */
+  /** Source range of the formula. */
   from: number;
   to: number;
   latex: string;
@@ -73,9 +73,12 @@ function PreviewPane({ src, onJump, onEditMath }: PreviewPaneProps) {
           const target = event.target as HTMLElement;
           const math = target.closest<HTMLElement>('.math[data-from]');
           if (math && handlers.current.onEditMath) {
+            // Within the typing pause the offsets belong to the text before it.
+            if (rendererRef.current?.shownSrc !== src) return;
+            const block = Number(math.closest('.latex-block')?.getAttribute('data-offset'));
             handlers.current.onEditMath({
-              from: Number(math.getAttribute('data-from')),
-              to: Number(math.getAttribute('data-to')),
+              from: block + Number(math.getAttribute('data-from')),
+              to: block + Number(math.getAttribute('data-to')),
               latex: math.getAttribute('data-latex') ?? '',
               kind: (math.getAttribute('data-kind') as MathEdit['kind']) ?? 'inline',
               env: math.getAttribute('data-env') ?? undefined,

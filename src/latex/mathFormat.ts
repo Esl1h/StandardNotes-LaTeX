@@ -14,6 +14,10 @@ export function formatMathReplacement(
   if (kind === 'inline') {
     return `$${body}$`;
   }
+  // MathLive takes and returns an environment whole.
+  if (kind === 'env' && body.startsWith(`\\begin{${env}}`) && body.endsWith(`\\end{${env}}`)) {
+    return body;
+  }
   if (kind === 'display' || env === undefined || env === 'math' || env === 'displaymath') {
     return `\\[\n  ${body}\n\\]`;
   }

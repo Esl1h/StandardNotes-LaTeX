@@ -42,3 +42,31 @@ test('cancel leaves the note as it is', async ({ page }) => {
   await expect(plugin.locator('math-field')).toHaveCount(0);
   expect(await hostLogs(page, 'save-items')).toEqual([]);
 });
+
+for (const [env, body] of [
+  ['equation', 'a = b'],
+  ['align', 'a &= b \\\\ c &= d'],
+]) {
+  test(`saving an unchanged ${env} below edited text keeps it valid`, async ({ page }) => {
+    const plugin = await openHost(page, {
+      text: `One.\n\n\\begin{${env}}\n  ${body}\n\\end{${env}}\n\nEnd.`,
+    });
+    await expect(plugin.locator('.preview-content .math')).toBeVisible();
+    await plugin.locator('.cm-line').first().click();
+    await page.keyboard.press('Home');
+    await page.keyboard.type('Number ');
+    await expect(plugin.locator('.latex-block').first()).toHaveText('Number One.');
+
+    await plugin.locator('.preview-content .math').click();
+    await expect(plugin.locator('math-field')).toBeVisible();
+    await plugin.getByRole('button', { name: 'Save' }).click();
+    await expect(plugin.locator('math-field')).toHaveCount(0);
+
+    const saved = async () => (await hostLogs(page, 'save-items')).map((entry) => entry.text).pop();
+    const squeeze = (text) => text.replace(/\s+/g, '');
+    await expect
+      .poll(async () => squeeze(await saved()))
+      .toBe(squeeze(`Number One.\\begin{${env}}${body}\\end{${env}}End.`));
+    await expect(plugin.locator('.preview-content .katex-error')).toHaveCount(0);
+  });
+}

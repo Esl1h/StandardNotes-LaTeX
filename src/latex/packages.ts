@@ -1,3 +1,5 @@
+import { blankComments } from './comments';
+
 /**
  * The packages some commands need, added to the preamble when a toolbar
  * insert uses them. Only commands the preview renders get entries.
@@ -9,11 +11,14 @@ export const COMMAND_PACKAGES: Record<string, string[]> = {
   bmatrix: ['amsmath'],
 };
 
+/** The source before the document body, without its comments. */
+const preambleOf = (src: string) => blankComments(src).split('\\begin{document}', 1)[0];
+
 /** The packages a preamble already asks for: options are ignored. */
 export function packagesInPreamble(src: string): Set<string> {
   return new Set(
-    Array.from(src.matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g)).flatMap((match) =>
-      match[1].split(',').map((name) => name.trim())
+    Array.from(preambleOf(src).matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g)).flatMap(
+      (match) => match[1].split(',').map((name) => name.trim())
     )
   );
 }
@@ -25,16 +30,13 @@ export function missingPackages(command: string | undefined, src: string): strin
   return needed.filter((name) => !present.has(name));
 }
 
-/** The line after which a new \usepackage goes: the last one, or the class. */
+/** Where a new \usepackage line goes: under the last one, or under the class. */
 export function preambleInsertOffset(src: string): number {
-  const uses = Array.from(src.matchAll(/\\usepackage(?:\[[^\]]*\])?\{[^}]*\}/g));
-  if (uses.length) {
-    const last = uses[uses.length - 1];
-    return last.index! + last[0].length;
-  }
-  const cls = /\\documentclass[^\n]*\n/.exec(src);
-  if (cls) {
-    return cls.index! + cls[0].length;
-  }
-  return 0;
+  const preamble = preambleOf(src);
+  const last = Array.from(
+    preamble.matchAll(/\\(?:documentclass|usepackage)(?:\[[^\]]*\])?\{[^}]*\}/g)
+  ).at(-1);
+  if (!last) return 0;
+  const lineEnd = preamble.indexOf('\n', last.index + last[0].length);
+  return lineEnd === -1 ? preamble.length : lineEnd + 1;
 }
