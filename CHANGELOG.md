@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-28
+
+### Fixed
+
+- Save an edited formula where it belongs
+- Never format one note into another
+- Keep a remote edit when a late echo arrives
+- Add packages on a line of their own
+- List headings with an escaped percent sign
+- Move the divider the way the arrows point
+
 ## [0.4.2] - 2026-12-27
 
 ### Fixed
