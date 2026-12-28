@@ -145,10 +145,10 @@ app.
 The extension is hosted on GitHub Pages from the `gh-pages` branch, at
 `https://esli.cafe/StandardNotes-LaTeX/`. To cut a release:
 
-1. On `main`, run `npm run version:bump X.Y.Z`, then
+1. On a branch, run `npm run version:bump X.Y.Z`, then
    `npm run changelog -- --tag vX.Y.Z`; commit both as
-   `chore(release): vX.Y.Z`.
-2. Push the tag:
+   `chore(release): vX.Y.Z` and merge the pull request.
+2. On `main`, once its CI run is green, push the tag:
 
 ```
 git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
