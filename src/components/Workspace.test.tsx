@@ -227,3 +227,17 @@ test.each(['split', 'preview'])(
     expect(texts).toEqual([]);
   }
 );
+
+test('the arrow keys move the divider the way they point', () => {
+  render(<Workspace rawText={'x'} epoch={0} locked={false} mobile={false} onTextChange={noop} />);
+  const divider = screen.getByRole('separator', { name: 'Resize the panes' });
+  const after = (key: string) => {
+    fireEvent.keyDown(divider, { key });
+    return divider.getAttribute('aria-valuenow');
+  };
+
+  expect(after('ArrowDown')).toBe('55');
+  expect(after('ArrowUp')).toBe('50');
+  expect(after('ArrowRight')).toBe('55');
+  expect(after('ArrowLeft')).toBe('50');
+});

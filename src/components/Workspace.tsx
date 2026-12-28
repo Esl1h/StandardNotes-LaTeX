@@ -171,6 +171,10 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     if (!editable || empty) return;
     try {
       const formatted = await formatLatex(rawText);
+      if (shown.current.epoch !== epoch || shown.current.rawText !== rawText) {
+        setNotice('The note changed while it was being formatted: nothing was replaced.');
+        return;
+      }
       if (formatted === rawText) return;
       if (viewRef.current) {
         applyEdits([{ from: 0, to: rawText.length, insert: formatted }]);
@@ -181,7 +185,7 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     } catch (error) {
       setNotice(`Formatting failed: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [editable, empty, rawText, applyEdits, onTextChange]);
+  }, [editable, empty, rawText, epoch, applyEdits, onTextChange]);
 
   const download = useCallback(
     () => downloadFile(rawText, fileNameFor(latexTitle(rawText), 'tex')),
@@ -331,24 +335,10 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     draggedSplit.current = null;
   };
   const onDividerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.key !== 'ArrowLeft' &&
-      event.key !== 'ArrowRight' &&
-      event.key !== 'ArrowUp' &&
-      event.key !== 'ArrowDown'
-    ) {
-      return;
-    }
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (step === undefined) return;
     event.preventDefault();
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    const step = horizontal
-      ? event.key === 'ArrowRight'
-        ? 0.05
-        : -0.05
-      : event.key === 'ArrowDown'
-        ? -0.05
-        : 0.05;
-    setPref('split', clampSplit(prefs.split + step));
+    setPref('split', clampSplit(prefs.split + step * 0.05));
   };
   const divider = (
     <div
