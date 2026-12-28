@@ -20,6 +20,8 @@ beforeEach(() => {
   setPreferenceStore(null);
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 test('renders the source and the preview with math', async () => {
   render(
     <Workspace
@@ -173,3 +175,34 @@ test('the view menu switches to the preview alone', () => {
   expect(screen.queryByLabelText('LaTeX source')).not.toBeInTheDocument();
   expect(document.querySelector('.preview-content')).not.toBeNull();
 });
+
+test.each(['split', 'preview'])(
+  'formatting never writes into a note opened meanwhile (%s)',
+  async (mode) => {
+    setPreferenceStore(memoryStore({ view: mode }));
+    let finish: (text: string) => void = () => {};
+    vi.spyOn(await import('../latex/format'), 'formatLatex').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const texts: string[] = [];
+    const ui = (text: string, epoch: number) => (
+      <Workspace
+        rawText={text}
+        epoch={epoch}
+        locked={false}
+        mobile={false}
+        onTextChange={(t) => texts.push(t)}
+      />
+    );
+    const { rerender } = render(ui('first   note', 0));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Format source' }));
+    rerender(ui('the second note, a longer one', 1));
+    finish('first note');
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/note changed/i));
+    expect(texts).toEqual([]);
+  }
+);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
 import { redo, undo } from '@codemirror/commands';
 import { downloadFile, fileNameFor } from '../core/download';
@@ -112,6 +112,11 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
       return;
     }
     setMathEdit(null);
+    const insert = formatMathReplacement(edit.kind, edit.env, latex);
+    if (viewRef.current) {
+      applyEdits([{ from: edit.from, to: edit.to, insert }]);
+    } else {
+      // Preview-only: no source pane mounted, so the note changes whole.
       onTextChange(rawText.slice(0, edit.from) + insert + rawText.slice(edit.to));
     }
   };
@@ -146,7 +151,9 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
         edits.unshift({
           from: at,
           to: at,
-          insert: missing.map((name) => `\\usepackage{${name}}`).join('\n') + '\n',
+          insert:
+            (at > 0 && rawText[at - 1] !== '\n' ? '\n' : '') +
+            missing.map((name) => `\\usepackage{${name}}\n`).join(''),
         });
         setNotice(`Added \\usepackage{${missing.join(', ')}} to the preamble.`);
       }
@@ -154,6 +161,11 @@ function Workspace({ rawText, epoch, locked, mobile, onTextChange }: WorkspacePr
     },
     [applyEdits, rawText]
   );
+
+  const shown = useRef({ rawText, epoch });
+  useLayoutEffect(() => {
+    shown.current = { rawText, epoch };
+  }, [rawText, epoch]);
 
   const formatSource = useCallback(async () => {
     if (!editable || empty) return;
